@@ -2,23 +2,34 @@
 
 namespace App\Providers;
 
+use App\Models\Usuario;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        if ($this->app->environment('production')) {
+            URL::forceScheme('https');                    // links e formulários sempre em HTTPS
+            Model::preventSilentlyDiscardingAttributes(); // erro em vez de ignorar campo não permitido
+        }
+
+        // Senha forte: no mínimo 10 caracteres, com maiúsculas, minúsculas e números.
+        Password::defaults(fn () => Password::min(10)->mixedCase()->numbers());
+
+        // Nomes estáveis das entidades na auditoria (não dependem do nome da classe PHP).
+        // Todo modelo auditável precisa estar aqui.
+        Relation::enforceMorphMap([
+            'usuario' => Usuario::class,
+        ]);
     }
 }
