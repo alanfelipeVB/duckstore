@@ -3,7 +3,11 @@
 use App\Http\Controllers\Admin\AdministradorController;
 use App\Http\Controllers\Admin\AuditoriaController;
 use App\Http\Controllers\Admin\AutenticacaoController;
+use App\Http\Controllers\Admin\BannerController;
+use App\Http\Controllers\Admin\EquipeController;
+use App\Http\Controllers\Admin\LojaController;
 use App\Http\Controllers\Admin\MinhaContaController;
+use App\Http\Controllers\Admin\PaginaController;
 use App\Http\Controllers\Admin\SenhaController;
 use App\Http\Controllers\PrototipoController;
 use Illuminate\Support\Facades\Route;
@@ -16,6 +20,8 @@ Route::prefix('prototipo')->name('prototipo.')->controller(PrototipoController::
     Route::get('/', 'inicio')->name('inicio');
     Route::get('produto/{slug}', 'produto')->name('produto');
     Route::get('estados', 'estados')->name('estados');
+    Route::get('equipe', 'equipe')->name('equipe');
+    Route::get('pagina/{slug}', 'pagina')->name('pagina');
 });
 
 /*
@@ -51,5 +57,32 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::put('minha-conta/senha', [MinhaContaController::class, 'atualizarSenha'])->name('minha-conta.senha');
 
         Route::get('atividades', [AuditoriaController::class, 'index'])->name('atividades');
+
+        // Conteúdo da loja (M3)
+        Route::get('loja', [LojaController::class, 'edit'])->name('loja.edit');
+        Route::put('loja', [LojaController::class, 'update'])->name('loja.update');
+
+        Route::resource('banners', BannerController::class)->except('show');
+        Route::patch('banners/{banner}/mover', [BannerController::class, 'mover'])->name('banners.mover');
+
+        Route::get('paginas', [PaginaController::class, 'index'])->name('paginas.index');
+        Route::post('paginas/previa', [PaginaController::class, 'previa'])->name('paginas.previa');
+        Route::get('paginas/{pagina}', [PaginaController::class, 'edit'])->name('paginas.edit');
+        Route::put('paginas/{pagina}', [PaginaController::class, 'update'])->name('paginas.update');
+
+        Route::prefix('equipe')->name('equipe.')->controller(EquipeController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('diretorias', 'salvarDiretoria')->name('diretorias.store');
+            Route::put('diretorias/{diretoria}', 'salvarDiretoria')->name('diretorias.update');
+            Route::delete('diretorias/{diretoria}', 'excluirDiretoria')->name('diretorias.destroy');
+            Route::patch('diretorias/{diretoria}/mover', 'moverDiretoria')->name('diretorias.mover');
+
+            Route::get('integrantes/novo', 'novoIntegrante')->name('integrantes.create');
+            Route::post('integrantes', 'criarIntegrante')->name('integrantes.store');
+            Route::get('integrantes/{integrante}/editar', 'editarIntegrante')->name('integrantes.edit');
+            Route::put('integrantes/{integrante}', 'atualizarIntegrante')->name('integrantes.update');
+            Route::delete('integrantes/{integrante}', 'excluirIntegrante')->name('integrantes.destroy');
+            Route::patch('integrantes/{integrante}/mover', 'moverIntegrante')->name('integrantes.mover');
+        });
     });
 });

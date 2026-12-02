@@ -90,4 +90,37 @@
     .selo {
         @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
     }
+
+    /* Texto vindo de Markdown (páginas institucionais). */
+    .conteudo {
+        @apply max-w-none text-zinc-700 leading-relaxed;
+    }
+    .conteudo h1,
+    .conteudo h2 {
+        @apply mt-8 mb-3 text-2xl font-bold text-zinc-900 first:mt-0;
+    }
+    .conteudo h3 {
+        @apply mt-6 mb-2 text-lg font-semibold text-zinc-900;
+    }
+    .conteudo p {
+        @apply my-3;
+    }
+    .conteudo ul {
+        @apply my-3 list-disc space-y-1 pl-6;
+    }
+    .conteudo ol {
+        @apply my-3 list-decimal space-y-1 pl-6;
+    }
+    .conteudo a {
+        @apply font-semibold text-vinho-700 underline underline-offset-2;
+    }
+    .conteudo strong {
+        @apply font-semibold text-zinc-900;
+    }
+    .conteudo blockquote {
+        @apply my-4 border-l-4 border-vinho-200 pl-4 italic;
+    }
+    .conteudo hr {
+        @apply my-8 border-zinc-200;
+    }
 }

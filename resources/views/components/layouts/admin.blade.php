@@ -3,7 +3,11 @@
 @php
     $menu = [
         ['rota' => 'admin.painel', 'ativo' => 'admin.painel', 'rotulo' => 'Início'],
-        ['rota' => 'admin.administradores.index', 'ativo' => 'admin.administradores.*', 'rotulo' => 'Administradores'],
+        ['rota' => 'admin.loja.edit', 'ativo' => 'admin.loja.*', 'rotulo' => 'Aparência e contatos', 'grupo' => 'Loja'],
+        ['rota' => 'admin.banners.index', 'ativo' => 'admin.banners.*', 'rotulo' => 'Banners'],
+        ['rota' => 'admin.paginas.index', 'ativo' => 'admin.paginas.*', 'rotulo' => 'Páginas'],
+        ['rota' => 'admin.equipe.index', 'ativo' => 'admin.equipe.*', 'rotulo' => 'Equipe'],
+        ['rota' => 'admin.administradores.index', 'grupo' => 'Acesso', 'ativo' => 'admin.administradores.*', 'rotulo' => 'Administradores'],
         ['rota' => 'admin.atividades', 'ativo' => 'admin.atividades', 'rotulo' => 'Registro de atividades'],
         ['rota' => 'admin.minha-conta', 'ativo' => 'admin.minha-conta*', 'rotulo' => 'Minha conta'],
     ];
@@ -48,6 +52,9 @@
                 <ul class="flex-1 space-y-1 px-3">
                     @foreach ($menu as $item)
                         @php $atual = request()->routeIs($item['ativo']); @endphp
+                        @isset($item['grupo'])
+                            <li class="px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-white/45 uppercase">{{ $item['grupo'] }}</li>
+                        @endisset
                         <li>
                             <a href="{{ route($item['rota']) }}" @if ($atual) aria-current="page" @endif
                                class="block rounded-lg px-3 py-2.5 text-sm font-medium {{ $atual ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white' }}">
