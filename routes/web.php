@@ -5,10 +5,18 @@ use App\Http\Controllers\Admin\AuditoriaController;
 use App\Http\Controllers\Admin\AutenticacaoController;
 use App\Http\Controllers\Admin\MinhaContaController;
 use App\Http\Controllers\Admin\SenhaController;
+use App\Http\Controllers\PrototipoController;
 use Illuminate\Support\Facades\Route;
 
 // Página provisória até a loja pública (M6).
 Route::view('/', 'loja.em-construcao')->name('loja.inicio');
+
+// Protótipo visual do M2 (fora do ar em produção; sai quando a loja real ficar pronta no M6).
+Route::prefix('prototipo')->name('prototipo.')->controller(PrototipoController::class)->group(function () {
+    Route::get('/', 'inicio')->name('inicio');
+    Route::get('produto/{slug}', 'produto')->name('produto');
+    Route::get('estados', 'estados')->name('estados');
+});
 
 /*
 | Painel administrativo
