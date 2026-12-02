@@ -3,6 +3,9 @@
 @php
     $menu = [
         ['rota' => 'admin.painel', 'ativo' => 'admin.painel', 'rotulo' => 'Início'],
+        ['rota' => 'admin.produtos.index', 'ativo' => 'admin.produtos.*', 'rotulo' => 'Produtos', 'grupo' => 'Catálogo'],
+        ['rota' => 'admin.categorias.index', 'ativo' => 'admin.categorias.*', 'rotulo' => 'Categorias'],
+        ['rota' => 'admin.medidas.index', 'ativo' => 'admin.medidas.*', 'rotulo' => 'Tabelas de medidas'],
         ['rota' => 'admin.loja.edit', 'ativo' => 'admin.loja.*', 'rotulo' => 'Aparência e contatos', 'grupo' => 'Loja'],
         ['rota' => 'admin.banners.index', 'ativo' => 'admin.banners.*', 'rotulo' => 'Banners'],
         ['rota' => 'admin.paginas.index', 'ativo' => 'admin.paginas.*', 'rotulo' => 'Páginas'],

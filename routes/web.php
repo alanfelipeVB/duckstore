@@ -4,11 +4,16 @@ use App\Http\Controllers\Admin\AdministradorController;
 use App\Http\Controllers\Admin\AuditoriaController;
 use App\Http\Controllers\Admin\AutenticacaoController;
 use App\Http\Controllers\Admin\BannerController;
+use App\Http\Controllers\Admin\CategoriaController;
 use App\Http\Controllers\Admin\EquipeController;
+use App\Http\Controllers\Admin\ImagemProdutoController;
 use App\Http\Controllers\Admin\LojaController;
 use App\Http\Controllers\Admin\MinhaContaController;
 use App\Http\Controllers\Admin\PaginaController;
+use App\Http\Controllers\Admin\ProdutoController;
 use App\Http\Controllers\Admin\SenhaController;
+use App\Http\Controllers\Admin\TabelaMedidasController;
+use App\Http\Controllers\Admin\VariacaoController;
 use App\Http\Controllers\PrototipoController;
 use Illuminate\Support\Facades\Route;
 
@@ -83,6 +88,29 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::put('integrantes/{integrante}', 'atualizarIntegrante')->name('integrantes.update');
             Route::delete('integrantes/{integrante}', 'excluirIntegrante')->name('integrantes.destroy');
             Route::patch('integrantes/{integrante}/mover', 'moverIntegrante')->name('integrantes.mover');
+        });
+
+        // Catálogo (M4)
+        Route::get('categorias', [CategoriaController::class, 'index'])->name('categorias.index');
+        Route::post('categorias', [CategoriaController::class, 'store'])->name('categorias.store');
+        Route::put('categorias/{categoria}', [CategoriaController::class, 'update'])->name('categorias.update');
+        Route::patch('categorias/{categoria}/ativo', [CategoriaController::class, 'alternarAtivo'])->name('categorias.ativo');
+        Route::patch('categorias/{categoria}/mover', [CategoriaController::class, 'mover'])->name('categorias.mover');
+        Route::delete('categorias/{categoria}', [CategoriaController::class, 'destroy'])->name('categorias.destroy');
+
+        Route::resource('medidas', TabelaMedidasController::class)->parameters(['medidas' => 'tabela'])->except('show');
+
+        Route::resource('produtos', ProdutoController::class)->except('show');
+        Route::prefix('produtos/{produto}')->name('produtos.')->group(function () {
+            Route::patch('mover', [ProdutoController::class, 'mover'])->name('mover');
+            Route::put('personalizacao', [ProdutoController::class, 'personalizacao'])->name('personalizacao');
+            Route::put('kit', [ProdutoController::class, 'kit'])->name('kit');
+            Route::post('variacoes/gerar', [VariacaoController::class, 'gerar'])->name('variacoes.gerar');
+            Route::put('variacoes', [VariacaoController::class, 'atualizar'])->name('variacoes.atualizar');
+            Route::post('fotos', [ImagemProdutoController::class, 'store'])->name('fotos.store');
+            Route::patch('fotos/{imagem}', [ImagemProdutoController::class, 'update'])->name('fotos.update');
+            Route::patch('fotos/{imagem}/mover', [ImagemProdutoController::class, 'mover'])->name('fotos.mover');
+            Route::delete('fotos/{imagem}', [ImagemProdutoController::class, 'destroy'])->name('fotos.destroy');
         });
     });
 });
