@@ -1,0 +1,97 @@
+@props(['titulo' => null])
+
+@php
+    $menu = [
+        ['rota' => 'admin.painel', 'ativo' => 'admin.painel', 'rotulo' => 'Início'],
+        ['rota' => 'admin.administradores.index', 'ativo' => 'admin.administradores.*', 'rotulo' => 'Administradores'],
+        ['rota' => 'admin.atividades', 'ativo' => 'admin.atividades', 'rotulo' => 'Registro de atividades'],
+        ['rota' => 'admin.minha-conta', 'ativo' => 'admin.minha-conta*', 'rotulo' => 'Minha conta'],
+    ];
+@endphp
+
+<!DOCTYPE html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ $titulo ? $titulo.' · ' : '' }}Painel DuckStore</title>
+    @fonts
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @livewireStyles
+</head>
+<body class="min-h-screen bg-zinc-100 text-zinc-900 antialiased" x-data="{ menuAberto: false }">
+    {{-- Barra superior (celular) --}}
+    <header class="sticky top-0 z-30 flex items-center justify-between bg-vinho-900 px-4 py-3 text-white lg:hidden">
+        <a href="{{ route('admin.painel') }}" class="text-lg font-bold tracking-tight">DuckStore <span class="font-normal text-white/60">painel</span></a>
+        <button type="button" class="rounded-md p-2 hover:bg-white/10" @click="menuAberto = !menuAberto"
+                :aria-expanded="menuAberto" aria-controls="menu-painel" aria-label="Abrir menu">
+            <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path x-show="!menuAberto" stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16" />
+                <path x-show="menuAberto" x-cloak stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
+            </svg>
+        </button>
+    </header>
+
+    <div class="lg:flex">
+        {{-- Menu lateral --}}
+        <nav id="menu-painel"
+             class="fixed inset-y-0 left-0 z-40 w-72 -translate-x-full bg-vinho-900 text-white transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0"
+             :class="{ 'translate-x-0': menuAberto, '-translate-x-full': !menuAberto }" aria-label="Menu do painel">
+            <div class="flex h-full flex-col">
+                <div class="px-6 py-6">
+                    <a href="{{ route('admin.painel') }}" class="text-xl font-bold tracking-tight">DuckStore</a>
+                    <p class="text-sm text-white/60">Painel administrativo</p>
+                </div>
+
+                <ul class="flex-1 space-y-1 px-3">
+                    @foreach ($menu as $item)
+                        @php $atual = request()->routeIs($item['ativo']); @endphp
+                        <li>
+                            <a href="{{ route($item['rota']) }}" @if ($atual) aria-current="page" @endif
+                               class="block rounded-lg px-3 py-2.5 text-sm font-medium {{ $atual ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white' }}">
+                                {{ $item['rotulo'] }}
+                            </a>
+                        </li>
+                    @endforeach
+                </ul>
+
+                <div class="border-t border-white/10 px-6 py-4">
+                    <p class="truncate text-sm font-medium">{{ auth()->user()->nome }}</p>
+                    <p class="truncate text-xs text-white/60">{{ auth()->user()->email }}</p>
+                    <form method="POST" action="{{ route('admin.sair') }}" class="mt-3">
+                        @csrf
+                        <button type="submit" class="text-sm font-semibold text-white/80 underline-offset-4 hover:text-white hover:underline">Sair</button>
+                    </form>
+                </div>
+            </div>
+        </nav>
+
+        {{-- Fundo escuro do menu no celular --}}
+        <div x-show="menuAberto" x-cloak @click="menuAberto = false" class="fixed inset-0 z-30 bg-black/40 lg:hidden"></div>
+
+        <main class="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+            <div class="mx-auto max-w-5xl">
+                @if ($titulo)
+                    <h1 class="mb-6 text-2xl font-bold tracking-tight text-zinc-900">{{ $titulo }}</h1>
+                @endif
+
+                @if (session('sucesso'))
+                    <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">
+                        {{ session('sucesso') }}
+                    </div>
+                @endif
+
+                @error('ativo')
+                    <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">{{ $message }}</div>
+                @enderror
+
+                {{ $slot }}
+            </div>
+        </main>
+    </div>
+
+    @livewireScripts
+</body>
+</html>
