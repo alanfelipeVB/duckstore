@@ -7,14 +7,33 @@
         ['selo' => 'Pronta entrega', 'titulo' => 'Veste a camisa do Patão', 'texto' => 'Camisetas, moletons e shorts para retirar na atlética.', 'botao' => 'Ver peças', 'href' => '#pronta-entrega', 'peca' => ['camiseta', 'vinho'], 'fundo' => 'bg-vinho-900'],
         ['selo' => 'Kits', 'titulo' => 'Kit Calouro com desconto', 'texto' => 'Camiseta + shorts por um preço especial.', 'botao' => 'Ver kits', 'href' => '#kits', 'peca' => ['shorts', 'preta'], 'fundo' => 'bg-vinho-800'],
     ];
+    // Com banners cadastrados no painel, o carrossel mostra os banners; sem eles, os destaques de exemplo.
+    $usarBanners = $banners->isNotEmpty();
+    $total = $usarBanners ? $banners->count() : count($slides);
 @endphp
 
 <x-layouts.vitrine titulo="Início" prototipo>
     {{-- Carrossel --}}
-    <section x-data="{ atual: 0, total: {{ count($slides) }}, timer: null,
+    <section x-data="{ atual: 0, total: {{ $total }}, timer: null,
                        iniciar() { this.timer = setInterval(() => this.atual = (this.atual + 1) % this.total, 6000) },
                        ir(i) { this.atual = i; clearInterval(this.timer); this.iniciar() } }"
              x-init="iniciar()" class="relative overflow-hidden" aria-roledescription="carrossel">
+        @if ($usarBanners)
+            @foreach ($banners as $i => $banner)
+                <div x-show="atual === {{ $i }}" @if ($i > 0) x-cloak @endif
+                     x-transition:enter="transition duration-500" x-transition:enter-start="opacity-0" class="bg-vinho-900">
+                    @if ($banner->link)<a href="{{ $banner->link }}" class="block">@endif
+                    <picture>
+                        @if ($banner->imagem_mobile)
+                            <source media="(max-width: 767px)" srcset="{{ App\Support\Imagens::url($banner->imagem_mobile) }}">
+                        @endif
+                        <img src="{{ App\Support\Imagens::url($banner->imagem_desktop) }}" alt="{{ $banner->titulo }}"
+                             class="mx-auto max-h-[70vh] w-full object-cover" @if ($i > 0) loading="lazy" @endif>
+                    </picture>
+                    @if ($banner->link)</a>@endif
+                </div>
+            @endforeach
+        @else
         @foreach ($slides as $i => $slide)
             <div x-show="atual === {{ $i }}" @if ($i > 0) x-cloak @endif
                  x-transition:enter="transition duration-500" x-transition:enter-start="opacity-0"
@@ -33,8 +52,9 @@
                 </div>
             </div>
         @endforeach
-        <div class="absolute inset-x-0 bottom-4 flex justify-center gap-2">
-            @foreach ($slides as $i => $slide)
+        @endif
+        <div class="absolute inset-x-0 bottom-4 flex justify-center gap-2" @if ($total < 2) hidden @endif>
+            @foreach (range(0, $total - 1) as $i)
                 <button type="button" @click="ir({{ $i }})" class="h-2 rounded-full transition-all"
                         :class="atual === {{ $i }} ? 'w-8 bg-white' : 'w-2 bg-white/40'" aria-label="Ir para o destaque {{ $i + 1 }}"></button>
             @endforeach
@@ -138,7 +158,7 @@
             <div>
                 <h2 class="titulo text-4xl sm:text-5xl">Quem faz a atlética</h2>
                 <p class="mt-2 max-w-xl text-white/85">Conheça a diretoria que organiza os jogos, as festas e cada peça desta loja.</p>
-                <a href="#" class="btn mt-5 bg-(--apoio) px-6 py-3 text-base text-(--apoio-texto) hover:opacity-90">Conhecer a equipe</a>
+                <a href="{{ route('prototipo.equipe') }}" class="btn mt-5 bg-(--apoio) px-6 py-3 text-base text-(--apoio-texto) hover:opacity-90">Conhecer a equipe</a>
             </div>
         </div>
     </section>

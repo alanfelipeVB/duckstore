@@ -2,6 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Banner;
+use App\Models\Diretoria;
+use App\Models\Pagina;
 use App\Support\Prototipo\Vitrine;
 use Illuminate\Contracts\View\View;
 
@@ -22,6 +25,7 @@ class PrototipoController extends Controller
             'produtos' => Vitrine::produtos(),
             'kits' => Vitrine::kits(),
             'campanha' => Vitrine::campanha(),
+            'banners' => Banner::query()->visiveis()->get(),
         ]);
     }
 
@@ -44,5 +48,22 @@ class PrototipoController extends Controller
     public function estados(): View
     {
         return view('prototipo.estados');
+    }
+
+    /** Prévia das páginas institucionais com o texto do painel (a página definitiva vem no M6). */
+    public function pagina(string $slug): View
+    {
+        return view('prototipo.pagina', ['pagina' => Pagina::obter($slug)]);
+    }
+
+    /** Prévia da página Equipe com os dados do painel (a página definitiva vem no M6). */
+    public function equipe(): View
+    {
+        return view('prototipo.equipe', [
+            'diretorias' => Diretoria::query()->ordenados()
+                ->with(['integrantes' => fn ($q) => $q->where('ativo', true)])
+                ->get()
+                ->filter(fn (Diretoria $d) => $d->integrantes->isNotEmpty()),
+        ]);
     }
 }

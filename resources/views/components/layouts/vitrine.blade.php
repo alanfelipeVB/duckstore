@@ -2,12 +2,18 @@
 @props(['titulo' => null, 'prototipo' => false])
 
 @php
+    $config = app(App\Modulos\Conteudo\Configuracoes::class);
+    $logo = App\Support\Imagens::url($config->get('logo'));
+    $instagram = $config->get('contato_instagram');
+    $whatsapp = $config->get('contato_whatsapp');
+    $email = $config->get('contato_email');
+    $horario = $config->get('retirada_horario');
     $links = [
         ['rotulo' => 'Pronta entrega', 'href' => route('prototipo.inicio').'#pronta-entrega'],
         ['rotulo' => 'Encomendas', 'href' => route('prototipo.inicio').'#encomendas'],
         ['rotulo' => 'Kits', 'href' => route('prototipo.inicio').'#kits'],
-        ['rotulo' => 'Equipe', 'href' => route('prototipo.inicio').'#equipe'],
-        ['rotulo' => 'Como funciona', 'href' => '#'],
+        ['rotulo' => 'Equipe', 'href' => route('prototipo.equipe')],
+        ['rotulo' => 'Como funciona', 'href' => route('prototipo.pagina', 'como-funciona')],
     ];
 @endphp
 
@@ -24,6 +30,8 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
+    {{-- Cores escolhidas no painel (valores validados como #rrggbb) --}}
+    <style>{!! app(App\Modulos\Conteudo\Cores::class)->css($config->get('cor_principal'), $config->get('cor_apoio')) !!}</style>
 </head>
 <body class="flex min-h-screen flex-col bg-white text-zinc-900 antialiased"
       x-data="{ menuAberto: false, itens: 0 }" @carrinho.window="itens += $event.detail">
@@ -45,8 +53,12 @@
             </button>
 
             <a href="{{ route('prototipo.inicio') }}" class="flex items-center gap-2">
-                <span class="grid size-10 place-items-center rounded-full bg-white">
-                    <x-loja.patao class="size-9" />
+                <span class="grid size-10 place-items-center overflow-hidden rounded-full bg-white">
+                    @if ($logo)
+                        <img src="{{ $logo }}" alt="" class="size-full object-contain">
+                    @else
+                        <x-loja.patao class="size-9" />
+                    @endif
                 </span>
                 <span class="titulo text-3xl">Duck<span class="text-(--apoio)">Store</span></span>
             </a>
@@ -91,23 +103,32 @@
             </div>
             <div>
                 <h2 class="titulo text-xl text-white">Retirada</h2>
-                <p class="mt-2 text-sm">Sala da atlética · terças e quintas, 12h às 13h30 <span class="text-white/50">(exemplo)</span></p>
+                <p class="mt-2 text-sm">{{ $config->get('retirada_local') }}{{ $horario ? ' · '.$horario : '' }}</p>
                 <p class="mt-1 text-sm">Todas as peças são entregues em mãos. Não fazemos envio.</p>
             </div>
             <div>
                 <h2 class="titulo text-xl text-white">Ajuda</h2>
                 <ul class="mt-2 space-y-1.5 text-sm">
-                    <li><a href="#" class="hover:text-white">Como funciona</a></li>
-                    <li><a href="#" class="hover:text-white">Termos e trocas</a></li>
-                    <li><a href="#" class="hover:text-white">Privacidade</a></li>
+                    <li><a href="{{ route('prototipo.pagina', 'como-funciona') }}" class="hover:text-white">Como funciona</a></li>
+                    <li><a href="{{ route('prototipo.pagina', 'termos') }}" class="hover:text-white">Termos e trocas</a></li>
+                    <li><a href="{{ route('prototipo.pagina', 'privacidade') }}" class="hover:text-white">Privacidade</a></li>
                 </ul>
             </div>
             <div>
                 <h2 class="titulo text-xl text-white">Contato</h2>
                 <ul class="mt-2 space-y-1.5 text-sm">
-                    <li><a href="#" class="hover:text-white">Instagram da atlética</a></li>
-                    <li><a href="#" class="hover:text-white">WhatsApp da loja</a></li>
-                    <li><a href="#" class="hover:text-white">contato@duckstore.com.br</a></li>
+                    @if ($instagram)
+                        <li><a href="https://instagram.com/{{ $instagram }}" target="_blank" rel="noopener" class="hover:text-white">Instagram · {{ '@'.$instagram }}</a></li>
+                    @endif
+                    @if ($whatsapp)
+                        <li><a href="https://wa.me/{{ $whatsapp }}" target="_blank" rel="noopener" class="hover:text-white">WhatsApp da loja</a></li>
+                    @endif
+                    @if ($email)
+                        <li><a href="mailto:{{ $email }}" class="hover:text-white">{{ $email }}</a></li>
+                    @endif
+                    @if (! $instagram && ! $whatsapp && ! $email)
+                        <li class="text-white/50">Contatos ainda não informados.</li>
+                    @endif
                 </ul>
             </div>
         </div>
