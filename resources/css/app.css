@@ -4,11 +4,12 @@
 @source '../../storage/framework/views/*.php';
 
 /*
- * Tokens provisórios da marca. A identidade definitiva (tipografia, tons, Patão) vem no M2,
- * e as cores escolhidas no painel passam a sobrescrever estes valores no M3.
+ * Identidade aprovada no M2: títulos em Bebas Neue, textos em Inter, vinho como cor principal
+ * e dourado como cor de apoio. No M3 as cores escolhidas no painel passam a sobrescrever estes valores.
+ * As variáveis --font-* das fontes vêm da diretiva @fonts.
  */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 
     --color-vinho-50: #fbf3f5;
@@ -28,43 +29,16 @@
     display: none !important;
 }
 
-/*
- * Loja pública. As variáveis --font-* das fontes vêm da diretiva @fonts.
- * No protótipo (M2) o atributo data-tipografia e data-apoio no <html> trocam as opções.
- */
+/* Loja pública: cor de apoio (dourado) e texto que vai sobre ela. */
 .loja {
-    --titulo: var(--font-bebas-neue), 'Arial Narrow', sans-serif;
-    --titulo-peso: 400;
-    --titulo-espaco: 0.02em;
-    --texto: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
     --apoio: #e0b354;
     --apoio-texto: #3b2606;
-    font-family: var(--texto);
-}
-.loja[data-tipografia='oswald'] {
-    --titulo: var(--font-oswald), 'Arial Narrow', sans-serif;
-    --titulo-peso: 700;
-    --titulo-espaco: 0;
-}
-.loja[data-tipografia='barlow'] {
-    --titulo: var(--font-barlow-condensed), 'Arial Narrow', sans-serif;
-    --titulo-peso: 800;
-    --titulo-espaco: 0;
-    --texto: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
-}
-.loja[data-apoio='creme'] {
-    --apoio: #f3e3c3;
-    --apoio-texto: #4e1726;
-}
-.loja[data-apoio='grafite'] {
-    --apoio: #27272a;
-    --apoio-texto: #ffffff;
 }
 
 .titulo {
-    font-family: var(--titulo);
-    font-weight: var(--titulo-peso);
-    letter-spacing: var(--titulo-espaco);
+    font-family: var(--font-bebas-neue), 'Arial Narrow', sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.02em;
     text-transform: uppercase;
     line-height: 0.95;
 }

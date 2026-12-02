@@ -1,4 +1,4 @@
-{{-- Layout da loja pública (cabeçalho, rodapé e, no protótipo, o seletor de opções visuais). --}}
+{{-- Layout da loja pública (cabeçalho e rodapé). --}}
 @props(['titulo' => null, 'prototipo' => false])
 
 @php
@@ -19,11 +19,6 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     @if ($prototipo)
         <meta name="robots" content="noindex, nofollow">
-        <script>
-            // Aplica as opções do protótipo antes de desenhar a página (evita piscar).
-            document.documentElement.dataset.tipografia = localStorage.getItem('prototipo.tipografia') || 'bebas';
-            document.documentElement.dataset.apoio = localStorage.getItem('prototipo.apoio') || 'dourado';
-        </script>
     @endif
     <title>{{ $titulo ? $titulo.' · ' : '' }}DuckStore</title>
     @fonts
@@ -118,43 +113,6 @@
         </div>
         <p class="border-t border-white/10 py-4 text-center text-xs text-white/50">Quack! Feito pela atlética, para a atlética.</p>
     </footer>
-
-    @if ($prototipo)
-        {{-- Seletor das opções visuais em avaliação --}}
-        <div x-data="{
-                aberto: localStorage.getItem('prototipo.aberto') !== 'nao',
-                tipografia: document.documentElement.dataset.tipografia,
-                apoio: document.documentElement.dataset.apoio,
-             }"
-             x-effect="document.documentElement.dataset.tipografia = tipografia; localStorage.setItem('prototipo.tipografia', tipografia);
-                       document.documentElement.dataset.apoio = apoio; localStorage.setItem('prototipo.apoio', apoio);
-                       localStorage.setItem('prototipo.aberto', aberto ? 'sim' : 'nao')"
-             class="fixed right-3 bottom-3 z-50 w-64 rounded-xl border border-zinc-200 bg-white text-sm shadow-xl">
-            <button type="button" @click="aberto = !aberto" class="flex w-full items-center justify-between px-4 py-2.5 font-semibold">
-                Opções em avaliação
-                <span x-text="aberto ? '–' : '+'" class="text-lg leading-none text-zinc-500"></span>
-            </button>
-            <div x-show="aberto" class="space-y-3 border-t border-zinc-100 px-4 pt-3 pb-4">
-                <fieldset>
-                    <legend class="mb-1.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">Tipografia</legend>
-                    @foreach (['bebas' => 'A · Bebas Neue + Inter', 'oswald' => 'B · Oswald + Inter', 'barlow' => 'C · Barlow Condensed + Barlow'] as $valor => $rotulo)
-                        <label class="flex items-center gap-2 py-0.5">
-                            <input type="radio" value="{{ $valor }}" x-model="tipografia" class="accent-vinho-700"> {{ $rotulo }}
-                        </label>
-                    @endforeach
-                </fieldset>
-                <fieldset>
-                    <legend class="mb-1.5 text-xs font-semibold tracking-wide text-zinc-500 uppercase">Cor de apoio</legend>
-                    @foreach (['dourado' => ['Dourado', '#e0b354'], 'creme' => ['Creme', '#f3e3c3'], 'grafite' => ['Grafite', '#27272a']] as $valor => [$rotulo, $hex])
-                        <label class="flex items-center gap-2 py-0.5">
-                            <input type="radio" value="{{ $valor }}" x-model="apoio" class="accent-vinho-700">
-                            <span class="size-4 rounded-full border border-zinc-300" style="background: {{ $hex }}"></span> {{ $rotulo }}
-                        </label>
-                    @endforeach
-                </fieldset>
-            </div>
-        </div>
-    @endif
 
     @livewireScripts
 </body>
