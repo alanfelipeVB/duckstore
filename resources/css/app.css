@@ -28,6 +28,64 @@
     display: none !important;
 }
 
+/*
+ * Loja pública. As variáveis --font-* das fontes vêm da diretiva @fonts.
+ * No protótipo (M2) o atributo data-tipografia e data-apoio no <html> trocam as opções.
+ */
+.loja {
+    --titulo: var(--font-bebas-neue), 'Arial Narrow', sans-serif;
+    --titulo-peso: 400;
+    --titulo-espaco: 0.02em;
+    --texto: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+    --apoio: #e0b354;
+    --apoio-texto: #3b2606;
+    font-family: var(--texto);
+}
+.loja[data-tipografia='oswald'] {
+    --titulo: var(--font-oswald), 'Arial Narrow', sans-serif;
+    --titulo-peso: 700;
+    --titulo-espaco: 0;
+}
+.loja[data-tipografia='barlow'] {
+    --titulo: var(--font-barlow-condensed), 'Arial Narrow', sans-serif;
+    --titulo-peso: 800;
+    --titulo-espaco: 0;
+    --texto: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+}
+.loja[data-apoio='creme'] {
+    --apoio: #f3e3c3;
+    --apoio-texto: #4e1726;
+}
+.loja[data-apoio='grafite'] {
+    --apoio: #27272a;
+    --apoio-texto: #ffffff;
+}
+
+.titulo {
+    font-family: var(--titulo);
+    font-weight: var(--titulo-peso);
+    letter-spacing: var(--titulo-espaco);
+    text-transform: uppercase;
+    line-height: 0.95;
+}
+
+/* Pegadas do Patão como textura sutil em blocos vinho. */
+.pegadas {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='%23ffffff' fill-opacity='0.06'%3E%3Cpath d='M30 14 L16 36 Q23 31 30 37 Q37 31 44 36 Z' transform='rotate(-20 30 26)'/%3E%3Cpath d='M82 66 L68 88 Q75 83 82 89 Q89 83 96 88 Z' transform='rotate(25 82 78)'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@keyframes balanco {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+}
+.balanco {
+    animation: balanco 2.4s ease-in-out infinite;
+    transform-origin: 50% 90%;
+}
+@media (prefers-reduced-motion: reduce) {
+    .balanco { animation: none; }
+}
+
 @layer components {
     .btn {
         @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition
