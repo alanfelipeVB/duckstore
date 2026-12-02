@@ -2,6 +2,11 @@
 
 namespace App\Providers;
 
+use App\Models\Banner;
+use App\Models\Configuracao;
+use App\Models\Diretoria;
+use App\Models\Integrante;
+use App\Models\Pagina;
 use App\Models\Usuario;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -30,6 +35,11 @@ class AppServiceProvider extends ServiceProvider
         // Todo modelo auditável precisa estar aqui.
         Relation::enforceMorphMap([
             'usuario' => Usuario::class,
+            'configuracao' => Configuracao::class,
+            'banner' => Banner::class,
+            'pagina' => Pagina::class,
+            'diretoria' => Diretoria::class,
+            'integrante' => Integrante::class,
         ]);
     }
 }

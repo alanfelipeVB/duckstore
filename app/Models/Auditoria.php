@@ -46,6 +46,11 @@ class Auditoria extends Model
     /** Nome legível de cada tipo de entidade. */
     public const ENTIDADES = [
         'usuario' => 'Administrador',
+        'configuracao' => 'Configuração da loja',
+        'banner' => 'Banner',
+        'pagina' => 'Página',
+        'diretoria' => 'Diretoria',
+        'integrante' => 'Integrante da equipe',
     ];
 
     protected function casts(): array
