@@ -3,11 +3,18 @@
 namespace App\Providers;
 
 use App\Models\Banner;
+use App\Models\CampoPersonalizacao;
+use App\Models\Categoria;
 use App\Models\Configuracao;
 use App\Models\Diretoria;
+use App\Models\ImagemProduto;
 use App\Models\Integrante;
+use App\Models\ItemKit;
 use App\Models\Pagina;
+use App\Models\Produto;
+use App\Models\TabelaMedidas;
 use App\Models\Usuario;
+use App\Models\Variacao;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\URL;
@@ -40,6 +47,13 @@ class AppServiceProvider extends ServiceProvider
             'pagina' => Pagina::class,
             'diretoria' => Diretoria::class,
             'integrante' => Integrante::class,
+            'categoria' => Categoria::class,
+            'tabela_medidas' => TabelaMedidas::class,
+            'produto' => Produto::class,
+            'variacao' => Variacao::class,
+            'imagem_produto' => ImagemProduto::class,
+            'campo_personalizacao' => CampoPersonalizacao::class,
+            'item_kit' => ItemKit::class,
         ]);
     }
 }

@@ -51,6 +51,13 @@ class Auditoria extends Model
         'pagina' => 'Página',
         'diretoria' => 'Diretoria',
         'integrante' => 'Integrante da equipe',
+        'categoria' => 'Categoria',
+        'tabela_medidas' => 'Tabela de medidas',
+        'produto' => 'Produto',
+        'variacao' => 'Variação de produto',
+        'imagem_produto' => 'Foto de produto',
+        'campo_personalizacao' => 'Campo de personalização',
+        'item_kit' => 'Peça de kit',
     ];
 
     protected function casts(): array
