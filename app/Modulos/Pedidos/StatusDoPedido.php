@@ -28,17 +28,22 @@ class StatusDoPedido
      * Pagamento aprovado: dá baixa das peças ("venda online") e marca como pago (RN-17).
      * Pago depois do prazo ou de um cancelamento (RN-18): aceita se houver estoque para tudo;
      * senão não mexe no estoque e marca o pedido para o admin resolver.
+     * Encomenda: reserva paga depois de "Não pago" é aceita com alerta (conferir se ainda entra na produção);
+     * reserva cancelada pelo admin não volta a valer.
      */
     public function pagar(Pedido $pedido): void
     {
         DB::transaction(function () use ($pedido) {
             $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($pedido->status, ['aguardando_pagamento', 'expirado', 'cancelado'], true)) {
-                return; // já pago (webhook repetido, por exemplo)
+            $aceitos = $pedido->tipo === 'encomenda'
+                ? ['reservado', 'aguardando_pagamento', 'nao_pago']
+                : ['aguardando_pagamento', 'expirado', 'cancelado'];
+            if (! in_array($pedido->status, $aceitos, true)) {
+                return; // já pago (webhook repetido, por exemplo) ou reserva cancelada
             }
 
-            $foraDoPrazo = $pedido->status !== 'aguardando_pagamento';
+            $foraDoPrazo = ! in_array($pedido->status, ['reservado', 'aguardando_pagamento'], true);
             $observacao = $foraDoPrazo ? 'Pagamento aprovado depois do pedido estar '.mb_strtolower($pedido->rotuloStatus()).'.' : null;
 
             if ($pedido->tipo === 'estoque' && ! $this->darBaixa($pedido)) {
@@ -46,6 +51,9 @@ class StatusDoPedido
                 $observacao = trim($observacao.' Sem estoque para todas as peças: resolver com o cliente (estorno ou entrega posterior).');
             } elseif ($foraDoPrazo && $pedido->status === 'cancelado') {
                 $pedido->precisa_atencao = true; // o admin tinha cancelado: decidir o que fazer
+            } elseif ($pedido->status === 'nao_pago') {
+                $pedido->precisa_atencao = true;
+                $observacao .= ' Conferir se ainda entra na produção; se não, estornar pelo Mercado Pago.';
             }
 
             $pedido->pago_em = now();
@@ -59,13 +67,31 @@ class StatusDoPedido
         $this->transicao($pedido, ['aguardando_pagamento'], 'expirado', 'Prazo de pagamento encerrado.');
     }
 
-    /** Cancelamento pelo admin de pedido não pago (RF-PED-05). */
+    /** Data X: as reservas fecham e o pagamento abre (RN-26). */
+    public function liberarPagamento(Pedido $pedido): void
+    {
+        $this->transicao($pedido, ['reservado'], 'aguardando_pagamento', 'Reservas encerradas (Data X): pagamento liberado.');
+    }
+
+    /** Data Y sem pagamento (RN-27). */
+    public function naoPagar(Pedido $pedido): void
+    {
+        $this->transicao($pedido, ['aguardando_pagamento'], 'nao_pago', 'Prazo de pagamento (Data Y) encerrado.');
+    }
+
+    /** Data Y prorrogada pelo admin: a reserva não paga volta a aceitar pagamento. */
+    public function reabrir(Pedido $pedido, string $observacao): void
+    {
+        $this->transicao($pedido, ['nao_pago'], 'aguardando_pagamento', $observacao, auth()->id());
+    }
+
+    /** Cancelamento pelo admin de pedido não pago (RF-PED-05) ou de reserva de encomenda antes do pagamento. */
     public function cancelar(Pedido $pedido, string $motivo): void
     {
         DB::transaction(function () use ($pedido, $motivo) {
             $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($pedido->status, ['aguardando_pagamento', 'expirado'], true)) {
+            if (! in_array($pedido->status, $pedido->tipo === 'encomenda' ? Pedido::CANCELAVEIS_ENCOMENDA : ['aguardando_pagamento', 'expirado'], true)) {
                 throw new InvalidArgumentException('Só pedidos não pagos podem ser cancelados.');
             }
 
@@ -163,13 +189,13 @@ class StatusDoPedido
         return true;
     }
 
-    private function transicao(Pedido $pedido, array $de, string $para, ?string $observacao): void
+    private function transicao(Pedido $pedido, array $de, string $para, ?string $observacao, ?int $usuarioId = null): void
     {
-        DB::transaction(function () use ($pedido, $de, $para, $observacao) {
+        DB::transaction(function () use ($pedido, $de, $para, $observacao, $usuarioId) {
             $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
 
             if (in_array($pedido->status, $de, true)) {
-                $this->mudar($pedido, $para, $observacao);
+                $this->mudar($pedido, $para, $observacao, $usuarioId);
             }
         });
     }

@@ -39,6 +39,12 @@ class Pedido extends Model
     /** Status em que o cupom foi consumido (RN-47). */
     public const PAGOS = ['pago', 'em_producao', 'pronto_retirada', 'retirado'];
 
+    /** Reserva de encomenda que ainda vale e entra no valor da cobrança. */
+    public const RESERVAS_VALENDO = ['reservado', 'aguardando_pagamento'];
+
+    /** Reserva de encomenda que o admin pode cancelar (antes do pagamento). */
+    public const CANCELAVEIS_ENCOMENDA = ['reservado', 'aguardando_pagamento', 'nao_pago'];
+
     protected $fillable = [
         'tipo', 'canal', 'cliente_id', 'cobranca_id', 'campanha_id',
         'cliente_nome', 'cliente_email', 'cliente_whatsapp', 'cliente_curso', 'cliente_periodo',

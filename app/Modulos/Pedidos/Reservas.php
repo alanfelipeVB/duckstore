@@ -6,17 +6,22 @@ use App\Models\Campanha;
 use App\Models\Cliente;
 use App\Models\Cobranca;
 use App\Models\Cupom;
+use App\Models\Pagamento;
 use App\Models\Pedido;
 use App\Modulos\Pagamentos\ConfiguracaoPagamento;
 use App\Modulos\Precificacao\Calculadora;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * Reserva de encomenda (RF-CHK-08, fluxo 4.2): cria o pedido "Reservado" com preço e desconto garantidos
  * (RN-24), sem pagamento agora.
  *
  * Todas as reservas do mesmo e-mail na campanha ficam numa única cobrança (RN-26), criada já na primeira
- * reserva: o link dela é fixo e mostra as reservas; o pagamento só abre na Data X (M9b).
+ * reserva: o link dela é fixo e mostra as reservas; o pagamento abre na Data X e vai até a Data Y.
+ *
+ * Também cuida do ciclo da campanha: fechar na Data X, "Não pago" na Data Y, prorrogação e cancelamento de reserva.
  */
 class Reservas
 {
@@ -114,11 +119,120 @@ class Reservas
         });
     }
 
-    /** Valor da cobrança = soma das reservas que ainda valem (canceladas saem da conta). */
+    /**
+     * Valor da cobrança = soma das reservas que ainda valem ou podem voltar por prorrogação ("Não pago");
+     * canceladas saem da conta. Chamar dentro de uma transação.
+     *  - valor mudou: PIX pendente com o valor antigo é cancelado (o cliente gera outro);
+     *  - nenhuma reserva sobrou: a cobrança é cancelada;
+     *  - em cobrança com valor zero (cupom de 100%): já fica paga.
+     */
     public function recalcular(Cobranca $cobranca): void
     {
-        $total = $cobranca->pedidos()->whereIn('status', ['reservado', 'aguardando_pagamento'])->sum('total_centavos');
-        $cobranca->forceFill(['valor_centavos' => (int) $total])->save();
+        $cobranca = Cobranca::query()->whereKey($cobranca->id)->lockForUpdate()->firstOrFail();
+        $pedidos = $cobranca->pedidos()->whereIn('status', [...Pedido::RESERVAS_VALENDO, 'nao_pago'])->get();
+        $total = (int) $pedidos->sum('total_centavos');
+
+        if ($total !== $cobranca->valor_centavos) {
+            $cobranca->pagamentos()->where('metodo', 'pix')->where('status', 'pendente')
+                ->get()->each(fn (Pagamento $p) => $p->update(['status' => 'cancelado', 'motivo_recusa' => 'O valor das reservas mudou.']));
+        }
+        $cobranca->forceFill(['valor_centavos' => $total]);
+
+        if ($pedidos->isEmpty() && in_array($cobranca->status, ['pendente', 'nao_paga'], true)) {
+            $cobranca->status = 'cancelada';
+        } elseif ($total === 0 && $cobranca->status === 'pendente' && $cobranca->campanha?->status === 'em_cobranca') {
+            $cobranca->forceFill(['status' => 'paga', 'paga_em' => now()]);
+            $pedidos->each(fn (Pedido $p) => $this->status->pagar($p));
+        }
+
+        $cobranca->save();
+    }
+
+    /** Data X (RN-26): fecha as reservas e libera o pagamento. Devolve false se não era hora. */
+    public function fechar(Campanha $campanha): bool
+    {
+        return DB::transaction(function () use ($campanha) {
+            $campanha = Campanha::query()->whereKey($campanha->id)->lockForUpdate()->firstOrFail();
+            if ($campanha->status !== 'aberta' || now()->lt($campanha->data_x)) {
+                return false;
+            }
+
+            $campanha->forceFill(['status' => 'em_cobranca', 'fechada_em' => now()])->save();
+
+            $campanha->pedidos()->where('status', 'reservado')->get()
+                ->each(fn (Pedido $p) => $this->status->liberarPagamento($p));
+            $campanha->cobrancas()->where('status', 'pendente')->get()
+                ->each(fn (Cobranca $c) => $this->recalcular($c));
+
+            return true;
+        });
+    }
+
+    /** Data Y (RN-27): quem não pagou fica "Não pago" e o link para de aceitar pagamento. */
+    public function encerrarPagamento(Campanha $campanha): bool
+    {
+        return DB::transaction(function () use ($campanha) {
+            $campanha = Campanha::query()->whereKey($campanha->id)->lockForUpdate()->firstOrFail();
+            if ($campanha->status !== 'em_cobranca' || now()->lt($campanha->data_y)) {
+                return false;
+            }
+
+            $campanha->forceFill(['status' => 'encerrada'])->save();
+
+            $campanha->cobrancas()->where('status', 'pendente')->lockForUpdate()->get()
+                ->each(fn (Cobranca $c) => $c->forceFill(['status' => 'nao_paga'])->save());
+            $campanha->pedidos()->where('status', 'aguardando_pagamento')->get()
+                ->each(fn (Pedido $p) => $this->status->naoPagar($p));
+
+            return true;
+        });
+    }
+
+    /**
+     * Admin adia a Data Y (RN-27). Se ela já tinha passado, as reservas "Não pago" voltam a aceitar
+     * pagamento até a nova data; as canceladas pelo admin não voltam. Devolve quantas reservas reabriram.
+     *
+     * @throws InvalidArgumentException
+     */
+    public function prorrogar(Campanha $campanha, Carbon $novaDataY): int
+    {
+        return DB::transaction(function () use ($campanha, $novaDataY) {
+            $campanha = Campanha::query()->whereKey($campanha->id)->lockForUpdate()->firstOrFail();
+            if (! $campanha->prorrogavel()) {
+                throw new InvalidArgumentException('Esta campanha não está em fase de pagamento: a Data Y não pode ser prorrogada.');
+            }
+            if ($novaDataY->lte(now()) || $novaDataY->lte($campanha->data_y)) {
+                throw new InvalidArgumentException('A nova Data Y precisa ser depois da atual e no futuro.');
+            }
+
+            $campanha->forceFill(['data_y' => $novaDataY, 'status' => 'em_cobranca'])->save();
+
+            $observacao = 'Data Y prorrogada para '.$novaDataY->format('d/m/Y H:i').'.';
+            $reabertas = $campanha->pedidos()->where('status', 'nao_pago')->get()
+                ->each(fn (Pedido $p) => $this->status->reabrir($p, $observacao))
+                ->count();
+
+            $campanha->cobrancas()->where('status', 'nao_paga')->get()->each(function (Cobranca $c) {
+                $c->forceFill(['status' => 'pendente'])->save();
+                $this->recalcular($c);
+            });
+
+            return $reabertas;
+        });
+    }
+
+    /** Admin cancela uma reserva antes do pagamento; a cobrança do cliente é recalculada. */
+    public function cancelar(Pedido $pedido, string $motivo): void
+    {
+        DB::transaction(function () use ($pedido, $motivo) {
+            if ($pedido->cobranca_id !== null) {
+                Cobranca::query()->whereKey($pedido->cobranca_id)->lockForUpdate()->first();
+            }
+            $this->status->cancelar($pedido, $motivo);
+            if ($pedido->cobranca !== null) {
+                $this->recalcular($pedido->cobranca);
+            }
+        });
     }
 
     private function criarItem(Pedido $pedido, array $linha): void

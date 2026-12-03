@@ -132,6 +132,12 @@ class Campanha extends Model
         return ! $this->precosTravados() && in_array($this->status, ['rascunho', 'aberta'], true);
     }
 
+    /** Depois da Data X, a Data Y só muda por prorrogação, enquanto a campanha está em cobrança ou encerrada. */
+    public function prorrogavel(): bool
+    {
+        return $this->precosTravados() && in_array($this->status, ['em_cobranca', 'encerrada'], true);
+    }
+
     public function temReservas(): bool
     {
         return $this->pedidos()->exists();
