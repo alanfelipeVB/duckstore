@@ -16,36 +16,6 @@ use App\Modulos\Pagamentos\Pagamentos;
 
 // M9b: fechamento na Data X, pagamento da encomenda, "Não pago" na Data Y, prorrogação e cancelamento de reserva.
 
-/** Vai para logo depois da Data X e roda a tarefa agendada. */
-function fecharReservas(): void
-{
-    test()->travelTo(Campanha::query()->firstOrFail()->data_x->copy()->addMinute());
-    test()->artisan('campanhas:prazos')->assertSuccessful();
-}
-
-function passarDataY(): void
-{
-    test()->travelTo(Campanha::query()->firstOrFail()->fresh()->data_y->copy()->addMinute());
-    test()->artisan('campanhas:prazos')->assertSuccessful();
-}
-
-function pagarComPix(Cobranca $cobranca)
-{
-    test()->postJson(route('loja.pagamento.pix', $cobranca))->assertOk();
-
-    return test()->postJson(route('loja.pagamento.simular', $cobranca), ['resultado' => 'aprovado']);
-}
-
-/** Bia reserva 1 moletom e depois mais 2 (mesmo link); devolve a cobrança. */
-function duasReservas(): Cobranca
-{
-    $moletom = lojaEncomenda('Moletom');
-    reservar(dadosReserva([linhaEncomenda($moletom)]))->assertOk();
-    reservar(dadosReserva([linhaEncomenda($moletom, quantidade: 2)]))->assertOk();
-
-    return Cobranca::sole();
-}
-
 it('fecha as reservas na Data X e libera o pagamento no link fixo', function () {
     $cobranca = duasReservas();
 

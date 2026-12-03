@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Campanha;
+use App\Models\Cobranca;
 use App\Models\Produto;
 use App\Modulos\Catalogo\GeradorDeVariacoes;
 use App\Modulos\Estoque\Estoque;
@@ -107,4 +108,36 @@ function reservar(array $dados)
 function linhaEncomenda(Produto $produto, string $tamanho = '', int $quantidade = 1, array $personalizacao = []): array
 {
     return ['produto_id' => $produto->id, 'variacao_id' => variacaoDe($produto, $tamanho), 'quantidade' => $quantidade, 'personalizacao' => $personalizacao];
+}
+
+// Ciclo da campanha (M9b)
+
+/** Vai para logo depois da Data X e roda a tarefa agendada. */
+function fecharReservas(): void
+{
+    test()->travelTo(Campanha::query()->firstOrFail()->data_x->copy()->addMinute());
+    test()->artisan('campanhas:prazos')->assertSuccessful();
+}
+
+function passarDataY(): void
+{
+    test()->travelTo(Campanha::query()->firstOrFail()->fresh()->data_y->copy()->addMinute());
+    test()->artisan('campanhas:prazos')->assertSuccessful();
+}
+
+function pagarComPix(Cobranca $cobranca)
+{
+    test()->postJson(route('loja.pagamento.pix', $cobranca))->assertOk();
+
+    return test()->postJson(route('loja.pagamento.simular', $cobranca), ['resultado' => 'aprovado']);
+}
+
+/** Bia reserva 1 moletom e depois mais 2 (mesmo link); devolve a cobrança. */
+function duasReservas(): Cobranca
+{
+    $moletom = lojaEncomenda('Moletom');
+    reservar(dadosReserva([linhaEncomenda($moletom)]))->assertOk();
+    reservar(dadosReserva([linhaEncomenda($moletom, quantidade: 2)]))->assertOk();
+
+    return Cobranca::sole();
 }
