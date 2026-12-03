@@ -31,8 +31,15 @@ class MercadoPago implements GatewayPagamento
         'rejected' => 'recusado',
         'cancelled' => 'cancelado',
         'refunded' => 'estornado',
-        'charged_back' => 'contestado',
+        'charged_back' => 'estornado', // contestação encerrada contra a atlética: o dinheiro voltou ao cliente
         'in_mediation' => 'contestado',
+    ];
+
+    /** Explicação para o admin quando o dinheiro volta ou é contestado (RN-38). */
+    private const AVISOS = [
+        'refunded' => 'Pagamento estornado no Mercado Pago.',
+        'charged_back' => 'Contestação do cartão encerrada a favor do cliente (chargeback).',
+        'in_mediation' => 'O cliente abriu uma contestação (em mediação no Mercado Pago).',
     ];
 
     /** Motivos de recusa do cartão em linguagem do cliente. */
@@ -142,7 +149,7 @@ class MercadoPago implements GatewayPagamento
             status: $status,
             motivo: $status === 'recusado'
                 ? (self::RECUSAS[$dados['status_detail'] ?? ''] ?? 'O pagamento foi recusado. Tente outro cartão ou PIX.')
-                : null,
+                : (self::AVISOS[$dados['status'] ?? ''] ?? null),
             pixCopiaCola: $transacao['qr_code'] ?? null,
             pixQrBase64: $transacao['qr_code_base64'] ?? null,
             taxaCentavos: $status === 'aprovado' ? (int) round($taxa * 100) : null,

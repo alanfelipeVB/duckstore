@@ -93,24 +93,33 @@ class Pagamentos
         return $this->registrar($pagamento, $resposta);
     }
 
-    /** Pergunta ao provedor como está um pagamento pendente (página de pagamento e conferência periódica). */
+    /** Pergunta ao provedor como está um pagamento pendente (página de pagamento). */
     public function atualizar(Pagamento $pagamento): Pagamento
     {
-        if ($pagamento->status !== 'pendente' || $pagamento->mp_pagamento_id === null) {
+        return $pagamento->status === 'pendente' ? $this->sincronizar($pagamento) : $pagamento;
+    }
+
+    /** Consulta a situação atual no provedor, em qualquer status (webhook e conferência periódica). */
+    public function sincronizar(Pagamento $pagamento): Pagamento
+    {
+        if ($pagamento->mp_pagamento_id === null) {
             return $pagamento;
         }
 
-        $cobranca = $pagamento->cobranca;
-        $resposta = $this->configuracao->gatewayDe($pagamento->origem, $cobranca->teste)->consultar($pagamento->mp_pagamento_id);
+        $resposta = $this->configuracao->gatewayDe($pagamento->origem, $pagamento->cobranca->teste)->consultar($pagamento->mp_pagamento_id);
 
         return $this->registrar($pagamento, $resposta);
     }
 
-    /** Grava a resposta do provedor; aprovado confirma a cobrança. Idempotente. */
+    /**
+     * Grava a resposta do provedor e reage à mudança. Idempotente: a mesma situação repetida não faz nada.
+     * aprovado → confirma a cobrança; estornado → pedido "Estornado" (RN-38); contestado → alerta.
+     */
     public function registrar(Pagamento $pagamento, RespostaGateway $resposta): Pagamento
     {
         DB::transaction(function () use (&$pagamento, $resposta) {
             $pagamento = Pagamento::query()->whereKey($pagamento->id)->lockForUpdate()->firstOrFail();
+            $anterior = $pagamento->status;
 
             $pagamento->fill(array_filter([
                 'mp_pagamento_id' => $resposta->id,
@@ -128,9 +137,20 @@ class Pagamentos
             }
             $pagamento->save();
 
-            if ($resposta->status === 'aprovado') {
-                $this->confirmar($pagamento);
+            if ($anterior === $resposta->status) {
+                return;
             }
+
+            match ($resposta->status) {
+                'aprovado' => $anterior === 'contestado'
+                    ? $this->anotarPedidos($pagamento, 'Contestação encerrada a favor da atlética: pagamento mantido.', atencao: false)
+                    : $this->confirmar($pagamento),
+                'estornado' => in_array($anterior, ['aprovado', 'contestado'], true)
+                    ? $this->estornar($pagamento, $resposta->motivo ?? 'Pagamento estornado.')
+                    : null,
+                'contestado' => $this->anotarPedidos($pagamento, $resposta->motivo ?? 'Pagamento contestado.'),
+                default => null,
+            };
         });
 
         return $pagamento;
@@ -143,6 +163,10 @@ class Pagamentos
             $cobranca = Cobranca::query()->whereKey($pagamento->cobranca_id)->lockForUpdate()->firstOrFail();
 
             if ($cobranca->status === 'paga') {
+                if ($this->outroPagamentoValendo($pagamento)) {
+                    $this->anotarPedidos($pagamento, "Pagamento em duplicidade ({$pagamento->rotuloMetodo()}, MP {$pagamento->mp_pagamento_id}): devolver ao cliente pelo Mercado Pago.");
+                }
+
                 return;
             }
 
@@ -152,6 +176,42 @@ class Pagamentos
                 $this->status->pagar($pedido);
             }
         });
+    }
+
+    /** O dinheiro voltou ao cliente. Se outro pagamento da mesma cobrança continua valendo, era duplicidade. */
+    private function estornar(Pagamento $pagamento, string $motivo): void
+    {
+        $cobranca = Cobranca::query()->whereKey($pagamento->cobranca_id)->lockForUpdate()->firstOrFail();
+
+        if ($this->outroPagamentoValendo($pagamento)) {
+            $this->anotarPedidos($pagamento, "{$motivo} Era um pagamento em duplicidade: o pedido continua pago.", atencao: false);
+
+            return;
+        }
+
+        if ($cobranca->status === 'paga') {
+            $cobranca->forceFill(['status' => 'estornada'])->save();
+        }
+
+        foreach ($cobranca->pedidos as $pedido) {
+            $this->status->estornar($pedido, $motivo);
+        }
+    }
+
+    private function outroPagamentoValendo(Pagamento $pagamento): bool
+    {
+        return Pagamento::query()
+            ->where('cobranca_id', $pagamento->cobranca_id)
+            ->whereKeyNot($pagamento->id)
+            ->whereIn('status', ['aprovado', 'contestado'])
+            ->exists();
+    }
+
+    private function anotarPedidos(Pagamento $pagamento, string $observacao, bool $atencao = true): void
+    {
+        foreach ($pagamento->cobranca->pedidos as $pedido) {
+            $this->status->anotar($pedido, $observacao, $atencao);
+        }
     }
 
     private function exigirAberta(Cobranca $cobranca): void

@@ -44,8 +44,13 @@
         @elseif ($situacao['status'] === 'encerrada')
             <div class="flex flex-col items-center gap-3 py-12 text-center">
                 <x-loja.patao humor="triste" class="size-32" />
-                <h1 class="titulo text-4xl text-zinc-900">{{ $pedido->status === 'cancelado' ? 'Pedido cancelado' : 'O prazo para pagar terminou' }}</h1>
-                <p class="max-w-md text-zinc-600">As peças voltaram para a loja. Se ainda quiser, é só montar o carrinho de novo.</p>
+                @if ($pedido->status === 'estornado')
+                    <h1 class="titulo text-4xl text-zinc-900">Pagamento estornado</h1>
+                    <p class="max-w-md text-zinc-600">O pagamento deste pedido foi devolvido e o pedido foi encerrado. Dúvidas? Fale com a atlética.</p>
+                @else
+                    <h1 class="titulo text-4xl text-zinc-900">{{ $pedido->status === 'cancelado' ? 'Pedido cancelado' : 'O prazo para pagar terminou' }}</h1>
+                    <p class="max-w-md text-zinc-600">As peças voltaram para a loja. Se ainda quiser, é só montar o carrinho de novo.</p>
+                @endif
                 <a href="{{ route('loja.pronta-entrega') }}" class="btn btn-primario mt-2 px-6 py-3 text-base">Ver pronta entrega</a>
             </div>
         @else

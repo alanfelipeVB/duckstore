@@ -7,7 +7,7 @@
         ['rota' => 'admin.categorias.index', 'ativo' => 'admin.categorias.*', 'rotulo' => 'Categorias'],
         ['rota' => 'admin.estoque.index', 'ativo' => 'admin.estoque.*', 'rotulo' => 'Estoque', 'contador' => app(App\Modulos\Estoque\Estoque::class)->consultaEmAlerta()->count(), 'contador_rotulo' => 'variação(ões) com estoque baixo ou esgotado'],
         ['rota' => 'admin.medidas.index', 'ativo' => 'admin.medidas.*', 'rotulo' => 'Tabelas de medidas'],
-        ['rota' => 'admin.pedidos.index', 'ativo' => 'admin.pedidos.*', 'rotulo' => 'Pedidos', 'grupo' => 'Vendas', 'contador' => App\Models\Pedido::query()->where('precisa_atencao', true)->whereNotIn('status', ['cancelado', 'estornado'])->count(), 'contador_rotulo' => 'pedido(s) precisando de atenção'],
+        ['rota' => 'admin.pedidos.index', 'ativo' => 'admin.pedidos.*', 'rotulo' => 'Pedidos', 'grupo' => 'Vendas', 'contador' => App\Models\Pedido::query()->where('precisa_atencao', true)->count(), 'contador_rotulo' => 'pedido(s) precisando de atenção'],
         ['rota' => 'admin.cupons.index', 'ativo' => 'admin.cupons.*', 'rotulo' => 'Cupons'],
         ['rota' => 'admin.parcelamento.edit', 'ativo' => 'admin.parcelamento.*', 'rotulo' => 'Parcelamento'],
         ['rota' => 'admin.pagamentos.edit', 'ativo' => 'admin.pagamentos.*', 'rotulo' => 'Pagamentos'],

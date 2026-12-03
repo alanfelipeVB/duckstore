@@ -4,6 +4,7 @@ namespace App\Modulos\Pedidos;
 
 use App\Models\HistoricoStatus;
 use App\Models\ItemPedido;
+use App\Models\MovimentacaoEstoque;
 use App\Models\Pedido;
 use App\Models\Variacao;
 use App\Modulos\Estoque\Estoque;
@@ -73,6 +74,95 @@ class StatusDoPedido
         });
     }
 
+    /**
+     * Dinheiro devolvido ao cliente (estorno ou contestação perdida, RN-38): pedido "Estornado" e alerta.
+     * Peças ainda não retiradas voltam ao estoque; as retiradas, não.
+     */
+    public function estornar(Pedido $pedido, string $motivo): void
+    {
+        DB::transaction(function () use ($pedido, $motivo) {
+            $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+
+            if ($pedido->status === 'estornado') {
+                return; // aviso repetido
+            }
+
+            if (! in_array($pedido->status, Pedido::PAGOS, true)) {
+                $this->registrarOcorrencia($pedido, $motivo, true); // nunca chegou a ser pago: só avisa
+
+                return;
+            }
+
+            if ($pedido->status === 'pago') {
+                $motivo .= $this->devolverAoEstoque($pedido) ? ' Peças devolvidas ao estoque.' : '';
+            } else {
+                $motivo .= ' Peças já retiradas: não voltam ao estoque.';
+            }
+
+            $pedido->precisa_atencao = true;
+            $this->mudar($pedido, 'estornado', $motivo);
+        });
+    }
+
+    /** Fato sem mudança de status (contestação aberta, pagamento em duplicidade...); com alerta, se pedido. */
+    public function anotar(Pedido $pedido, string $observacao, bool $atencao = true): void
+    {
+        DB::transaction(function () use ($pedido, $observacao, $atencao) {
+            $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+            $this->registrarOcorrencia($pedido, $observacao, $atencao);
+        });
+    }
+
+    /** O admin tratou o alerta (RN-18/RN-38) e diz o que foi feito. */
+    public function resolverAtencao(Pedido $pedido, string $nota): void
+    {
+        DB::transaction(function () use ($pedido, $nota) {
+            $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+
+            if (! $pedido->precisa_atencao) {
+                throw new InvalidArgumentException('Este pedido não está marcado para atenção.');
+            }
+
+            $pedido->precisa_atencao = false;
+            $pedido->save();
+            $this->historico($pedido, $pedido->status, 'Resolvido: '.$nota, auth()->id());
+        });
+    }
+
+    private function registrarOcorrencia(Pedido $pedido, string $observacao, bool $atencao): void
+    {
+        if ($atencao && ! $pedido->precisa_atencao) {
+            $pedido->precisa_atencao = true;
+            $pedido->save();
+        }
+
+        $this->historico($pedido, $pedido->status, $observacao);
+    }
+
+    /** Devolve exatamente o que este pedido baixou e ainda não voltou (pago sem estoque, RN-18, não baixou nada). */
+    private function devolverAoEstoque(Pedido $pedido): bool
+    {
+        $saldo = MovimentacaoEstoque::query()
+            ->where('pedido_id', $pedido->id)
+            ->whereIn('tipo', ['venda_online', 'devolucao_estorno'])
+            ->groupBy('variacao_id')
+            ->selectRaw('variacao_id, SUM(quantidade) AS saldo')
+            ->pluck('saldo', 'variacao_id')
+            ->map(fn ($q) => -(int) $q)
+            ->filter(fn (int $q) => $q > 0);
+
+        if ($saldo->isEmpty()) {
+            return false;
+        }
+
+        $variacoes = Variacao::query()->whereKey($saldo->keys())->orderBy('id')->lockForUpdate()->get();
+        foreach ($variacoes as $variacao) {
+            $this->estoque->movimentar($variacao, 'devolucao_estorno', $saldo[$variacao->id], "Estorno do pedido {$pedido->codigo}", $pedido->id);
+        }
+
+        return true;
+    }
+
     private function transicao(Pedido $pedido, array $de, string $para, ?string $observacao): void
     {
         DB::transaction(function () use ($pedido, $de, $para, $observacao) {
@@ -91,10 +181,16 @@ class StatusDoPedido
         $pedido->status = $para;
         $pedido->save();
 
+        $this->historico($pedido, $de, $observacao, $usuarioId);
+    }
+
+    /** Linha do histórico; "de" igual ao status atual = ocorrência sem mudança de status. */
+    private function historico(Pedido $pedido, ?string $de, ?string $observacao, ?int $usuarioId = null): void
+    {
         HistoricoStatus::create([
             'pedido_id' => $pedido->id,
             'de' => $de,
-            'para' => $para,
+            'para' => $pedido->status,
             'usuario_id' => $usuarioId,
             'observacao' => $observacao !== null ? mb_substr($observacao, 0, 200) : null,
         ]);
