@@ -43,6 +43,7 @@ class Auditoria extends Model
         'administrador_desativado' => 'Administrador desativado',
         'pedido_cancelado' => 'Pedido cancelado',
         'campanha_prorrogada' => 'Data Y prorrogada',
+        'campanha_producao' => 'Produção da campanha (em lote)',
         'pedido_atencao_resolvida' => 'Alerta de pedido resolvido',
     ];
 
