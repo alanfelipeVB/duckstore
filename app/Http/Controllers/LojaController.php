@@ -87,9 +87,10 @@ class LojaController extends Controller
         $dados = $request->validate([
             'itens' => ['present', 'array', 'max:'.Carrinho::MAX_ITENS],
             'itens.*' => ['array'],
+            'cupom' => ['nullable', 'string', 'max:40'],
         ]);
 
-        return response()->json($carrinho->conferir($dados['itens']));
+        return response()->json($carrinho->conferir($dados['itens'], $dados['cupom'] ?? null));
     }
 
     public function equipe(): View

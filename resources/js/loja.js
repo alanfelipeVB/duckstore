@@ -4,6 +4,7 @@
  */
 
 const CHAVE = 'duckstore.carrinho.v1';
+const CHAVE_CUPOM = 'duckstore.cupom.v1';
 const MAX_QUANTIDADE = 10;
 
 export const reais = (centavos) =>
@@ -20,13 +21,25 @@ function ler() {
 
 const carrinho = {
     itens: [],
+    cupom: '',
 
     init() {
         this.itens = ler();
+        this.cupom = localStorage.getItem(CHAVE_CUPOM) ?? '';
         // Outra aba mudou o carrinho: acompanha.
         window.addEventListener('storage', (e) => {
             if (e.key === CHAVE) this.itens = ler();
+            if (e.key === CHAVE_CUPOM) this.cupom = e.newValue ?? '';
         });
+    },
+
+    aplicarCupom(codigo) {
+        this.cupom = (codigo ?? '').replace(/\s+/g, '').toUpperCase();
+        try {
+            this.cupom ? localStorage.setItem(CHAVE_CUPOM, this.cupom) : localStorage.removeItem(CHAVE_CUPOM);
+        } catch {
+            // sem armazenamento: vale enquanto a página estiver aberta
+        }
     },
 
     get quantidade() {
@@ -74,6 +87,7 @@ const carrinho = {
     esvaziar() {
         this.itens = [];
         this.salvar();
+        this.aplicarCupom('');
     },
 };
 
@@ -193,18 +207,25 @@ function paginaCarrinho(urlConferir) {
     return {
         carregando: true,
         falhou: false,
-        resposta: { itens: [], total: 0, pode_finalizar: false, aviso: null },
+        resposta: { itens: [], subtotal: 0, desconto: 0, total: 0, cupom: null, parcelamento: null, pode_finalizar: false, aviso: null },
+        codigo: '',
 
         init() {
             this.conferir();
             this.$watch('$store.carrinho.itens', () => this.conferir());
+            this.$watch('$store.carrinho.cupom', () => this.conferir());
+        },
+
+        aplicar() {
+            if (this.codigo.trim()) Alpine.store('carrinho').aplicarCupom(this.codigo);
+            this.codigo = '';
         },
 
         async conferir() {
             const itens = Alpine.store('carrinho').itens;
             const pedido = (this._pedido = (this._pedido ?? 0) + 1);
             if (!itens.length) {
-                this.resposta = { itens: [], total: 0, pode_finalizar: false, aviso: null };
+                this.resposta = { itens: [], subtotal: 0, desconto: 0, total: 0, cupom: null, parcelamento: null, pode_finalizar: false, aviso: null };
                 this.carregando = false;
                 return;
             }
@@ -217,7 +238,10 @@ function paginaCarrinho(urlConferir) {
                         Accept: 'application/json',
                         'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
                     },
-                    body: JSON.stringify({ itens: itens.map(({ produto_id, variacao_id, pecas, quantidade }) => ({ produto_id, variacao_id, pecas, quantidade })) }),
+                    body: JSON.stringify({
+                        itens: itens.map(({ produto_id, variacao_id, pecas, quantidade }) => ({ produto_id, variacao_id, pecas, quantidade })),
+                        cupom: Alpine.store('carrinho').cupom || null,
+                    }),
                 });
                 if (!r.ok) throw new Error(r.status);
                 const resposta = await r.json();

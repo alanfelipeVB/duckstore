@@ -50,10 +50,42 @@
                 </ul>
 
                 <aside class="h-fit rounded-2xl bg-zinc-50 p-5">
-                    <p class="flex items-baseline justify-between text-lg">
+                    {{-- Cupom (prévia; o checkout confere de novo, inclusive as regras por e-mail) --}}
+                    <div class="mb-4 border-b border-zinc-200 pb-4">
+                        <template x-if="!$store.carrinho.cupom">
+                            <form @submit.prevent="aplicar()" class="flex gap-2">
+                                <label for="cupom" class="sr-only">Cupom de desconto</label>
+                                <input id="cupom" x-model="codigo" maxlength="40" placeholder="Cupom de desconto" autocomplete="off"
+                                       class="campo min-w-0 flex-1 uppercase placeholder:normal-case">
+                                <button type="submit" class="btn btn-secundario">Aplicar</button>
+                            </form>
+                        </template>
+                        <template x-if="$store.carrinho.cupom">
+                            <div class="text-sm">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span>Cupom <strong x-text="$store.carrinho.cupom"></strong></span>
+                                    <button type="button" class="font-semibold text-zinc-600 hover:underline" @click="$store.carrinho.aplicarCupom('')">Remover</button>
+                                </div>
+                                <p class="mt-1" :class="resposta.cupom?.valido ? 'text-emerald-700' : 'text-red-700'" x-show="resposta.cupom"
+                                   x-text="resposta.cupom?.valido ? (resposta.cupom.mensagem ?? 'Cupom aplicado!') : resposta.cupom?.mensagem" aria-live="polite"></p>
+                            </div>
+                        </template>
+                    </div>
+
+                    <dl class="space-y-1 text-sm">
+                        <div class="flex justify-between" x-show="resposta.desconto > 0">
+                            <dt>Subtotal</dt><dd x-text="reais(resposta.subtotal)"></dd>
+                        </div>
+                        <div class="flex justify-between text-emerald-700" x-show="resposta.desconto > 0">
+                            <dt>Desconto do cupom</dt><dd x-text="'− ' + reais(resposta.desconto)"></dd>
+                        </div>
+                    </dl>
+                    <p class="mt-2 flex items-baseline justify-between text-lg">
                         <span class="font-semibold">Total</span>
                         <span class="text-2xl font-bold text-vinho-800" x-text="reais(resposta.total)"></span>
                     </p>
+                    <p class="text-right text-xs text-zinc-600" x-show="resposta.parcelamento"
+                       x-text="resposta.parcelamento ? 'ou até ' + resposta.parcelamento.parcelas + 'x de ' + reais(resposta.parcelamento.valor_parcela) + ' no cartão (com juros)' : ''"></p>
                     <p class="mt-2 text-sm text-amber-800" x-show="resposta.aviso" x-text="resposta.aviso"></p>
                     <p class="mt-2 text-sm text-amber-800" x-show="!resposta.aviso && !resposta.pode_finalizar">Resolva os itens marcados em vermelho para continuar.</p>
                     <button type="button" disabled class="btn btn-primario mt-4 w-full py-3 text-base opacity-60">Finalizar compra</button>

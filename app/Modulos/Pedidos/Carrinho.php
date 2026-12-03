@@ -2,11 +2,14 @@
 
 namespace App\Modulos\Pedidos;
 
+use App\Models\Cupom;
 use App\Models\ItemKit;
 use App\Models\Produto;
 use App\Models\Variacao;
 use App\Modulos\Catalogo\Vitrine;
+use App\Modulos\Cupons\Cupons;
 use App\Modulos\Estoque\Estoque;
+use App\Modulos\Precificacao\Juros;
 use App\Support\Imagens;
 use Illuminate\Support\Collection;
 
@@ -22,13 +25,19 @@ class Carrinho
 
     public const MAX_QUANTIDADE = 10;
 
-    public function __construct(private readonly Vitrine $vitrine, private readonly Estoque $estoque) {}
+    public function __construct(
+        private readonly Vitrine $vitrine,
+        private readonly Estoque $estoque,
+        private readonly Cupons $cupons,
+        private readonly Juros $juros,
+    ) {}
 
     /**
      * @param  list<array{produto_id?: mixed, variacao_id?: mixed, pecas?: mixed, quantidade?: mixed}>  $itens
-     * @return array{tipo: ?string, itens: list<array<string, mixed>>, total: int, pode_finalizar: bool, aviso: ?string}
+     * @param  ?string  $cupom  código digitado (prévia: regras de e-mail ficam para o checkout)
+     * @return array<string, mixed>
      */
-    public function conferir(array $itens): array
+    public function conferir(array $itens, ?string $cupom = null, ?string $email = null): array
     {
         $itens = array_slice(array_values($itens), 0, self::MAX_ITENS);
         $produtos = $this->vitrine->consulta()
@@ -60,13 +69,41 @@ class Carrinho
         }, $linhas);
 
         $validas = array_filter($linhas, fn ($l) => $l['ok']);
+        $subtotal = array_sum(array_column($validas, 'subtotal'));
+        $resultadoCupom = $this->cupom($cupom, $validas, $email);
+        $total = $subtotal - ($resultadoCupom['desconto'] ?? 0);
+        $maior = $this->juros->maiorOpcao($total);
 
         return [
             'tipo' => $tipos->count() === 1 ? $tipos->first() : null,
             'itens' => array_values($linhas),
-            'total' => array_sum(array_column($validas, 'subtotal')),
+            'subtotal' => $subtotal,
+            'desconto' => $resultadoCupom['desconto'] ?? 0,
+            'total' => $total,
+            'cupom' => $resultadoCupom,
+            'parcelamento' => $maior ? ['parcelas' => $maior['parcelas'], 'valor_parcela' => $maior['valor_parcela']] : null,
             'pode_finalizar' => $validas !== [] && count($validas) === count($linhas) && $aviso === null,
             'aviso' => $aviso,
+        ];
+    }
+
+    /** @return ?array{codigo: string, valido: bool, desconto: int, mensagem: ?string, depende_do_email: bool} */
+    private function cupom(?string $codigo, array $validas, ?string $email): ?array
+    {
+        if ($codigo === null || trim($codigo) === '') {
+            return null;
+        }
+
+        $itens = array_map(fn ($l) => ['produto_id' => $l['produto_id'], 'subtotal' => $l['subtotal']], array_values($validas));
+        $resultado = $this->cupons->avaliar($codigo, $itens, $email);
+
+        return [
+            'codigo' => Cupom::normalizarCodigo($codigo),
+            'valido' => $resultado->valido,
+            'desconto' => $resultado->desconto,
+            'mensagem' => $resultado->motivo
+                ?? ($resultado->dependeDoEmail ? 'Cupom com regra por e-mail: será confirmado no checkout.' : null),
+            'depende_do_email' => $resultado->dependeDoEmail,
         ];
     }
 
