@@ -2,6 +2,7 @@
 
 namespace App\Modulos\Catalogo;
 
+use App\Models\ItemPedido;
 use App\Models\Produto;
 use App\Models\Variacao;
 use Illuminate\Support\Facades\DB;
@@ -10,7 +11,7 @@ use Illuminate\Support\Facades\DB;
  * Cria as variações de um produto a partir das listas de tamanhos, cores e modelos (todas as combinações).
  *
  * Ao gerar de novo, preserva o que já existe (preço próprio, ativo/inativo, estoque).
- * Combinações que saíram das listas são excluídas; se tiverem estoque ou movimentações, só são desativadas.
+ * Combinações que saíram das listas são excluídas; se tiverem estoque, movimentações ou pedidos, só são desativadas.
  */
 class GeradorDeVariacoes
 {
@@ -63,7 +64,7 @@ class GeradorDeVariacoes
                 }
 
                 // Com estoque ou histórico de movimentações, a variação não pode sumir: só é desativada.
-                if ($variacao->estoque_fisico > 0 || $variacao->movimentacoes()->exists()) {
+                if ($variacao->estoque_fisico > 0 || $variacao->movimentacoes()->exists() || ItemPedido::query()->where('variacao_id', $variacao->id)->exists()) {
                     if ($variacao->ativo) {
                         $variacao->update(['ativo' => false]);
                         $resultado['desativadas']++;
