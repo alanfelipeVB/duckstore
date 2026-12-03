@@ -7,6 +7,8 @@
         ['rota' => 'admin.categorias.index', 'ativo' => 'admin.categorias.*', 'rotulo' => 'Categorias'],
         ['rota' => 'admin.estoque.index', 'ativo' => 'admin.estoque.*', 'rotulo' => 'Estoque', 'contador' => app(App\Modulos\Estoque\Estoque::class)->consultaEmAlerta()->count(), 'contador_rotulo' => 'variação(ões) com estoque baixo ou esgotado'],
         ['rota' => 'admin.medidas.index', 'ativo' => 'admin.medidas.*', 'rotulo' => 'Tabelas de medidas'],
+        ['rota' => 'admin.cupons.index', 'ativo' => 'admin.cupons.*', 'rotulo' => 'Cupons', 'grupo' => 'Vendas'],
+        ['rota' => 'admin.parcelamento.edit', 'ativo' => 'admin.parcelamento.*', 'rotulo' => 'Parcelamento'],
         ['rota' => 'admin.loja.edit', 'ativo' => 'admin.loja.*', 'rotulo' => 'Aparência e contatos', 'grupo' => 'Loja'],
         ['rota' => 'admin.banners.index', 'ativo' => 'admin.banners.*', 'rotulo' => 'Banners'],
         ['rota' => 'admin.paginas.index', 'ativo' => 'admin.paginas.*', 'rotulo' => 'Páginas'],

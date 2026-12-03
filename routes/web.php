@@ -5,12 +5,14 @@ use App\Http\Controllers\Admin\AuditoriaController;
 use App\Http\Controllers\Admin\AutenticacaoController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\CategoriaController;
+use App\Http\Controllers\Admin\CupomController;
 use App\Http\Controllers\Admin\EquipeController;
 use App\Http\Controllers\Admin\EstoqueController;
 use App\Http\Controllers\Admin\ImagemProdutoController;
 use App\Http\Controllers\Admin\LojaController;
 use App\Http\Controllers\Admin\MinhaContaController;
 use App\Http\Controllers\Admin\PaginaController;
+use App\Http\Controllers\Admin\ParcelamentoController;
 use App\Http\Controllers\Admin\ProdutoController;
 use App\Http\Controllers\Admin\SenhaController;
 use App\Http\Controllers\Admin\TabelaMedidasController;
@@ -103,6 +105,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('categorias/{categoria}', [CategoriaController::class, 'destroy'])->name('categorias.destroy');
 
         Route::resource('medidas', TabelaMedidasController::class)->parameters(['medidas' => 'tabela'])->except('show');
+
+        // Vendas
+        Route::resource('cupons', CupomController::class)->parameters(['cupons' => 'cupom'])->except('show');
+        Route::get('parcelamento', [ParcelamentoController::class, 'edit'])->name('parcelamento.edit');
+        Route::put('parcelamento', [ParcelamentoController::class, 'update'])->name('parcelamento.update');
 
         Route::resource('produtos', ProdutoController::class)->except('show');
         Route::prefix('produtos/{produto}')->name('produtos.')->group(function () {
