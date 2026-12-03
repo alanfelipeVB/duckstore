@@ -1,0 +1,76 @@
+@php
+    use App\Models\Pagamento;
+    use App\Models\Pedido;
+    use App\Support\Dinheiro;
+@endphp
+
+<x-layouts.admin :titulo="'Pedido '.$pedido->codigo">
+    <div class="mb-4 flex flex-wrap items-center gap-2">
+        <a href="{{ route('admin.pedidos.index') }}" class="text-sm font-semibold text-vinho-700 hover:underline">← Pedidos</a>
+        <span class="selo bg-zinc-200 text-zinc-800">{{ $pedido->rotuloStatus() }}</span>
+        @if ($pedido->teste) <span class="selo bg-amber-100 text-amber-900">Pedido de teste</span> @endif
+    </div>
+
+    @if ($pedido->precisa_atencao)
+        <p class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="alert">
+            Este pedido precisa de atenção: veja o histórico abaixo e resolva com o cliente.
+        </p>
+    @endif
+
+    <div class="grid gap-4 lg:grid-cols-3">
+        <section class="cartao p-5 lg:col-span-2">
+            <h2 class="mb-3 font-semibold">Itens</h2>
+            @include('loja.partials.itens-pedido', ['pedido' => $pedido])
+        </section>
+
+        <section class="cartao space-y-1 p-5 text-sm">
+            <h2 class="mb-2 font-semibold">Cliente</h2>
+            <p class="font-medium">{{ $pedido->cliente_nome }}</p>
+            <p><a href="mailto:{{ $pedido->cliente_email }}" class="text-vinho-700 hover:underline">{{ $pedido->cliente_email }}</a></p>
+            @if ($pedido->cliente_whatsapp) <p>WhatsApp: {{ $pedido->cliente_whatsapp }}</p> @endif
+            <p class="text-zinc-600">{{ $pedido->cliente_curso }} · {{ $pedido->cliente_periodo }}</p>
+            <p class="pt-2 text-xs text-zinc-500">Pedido feito em {{ $pedido->created_at->format('d/m/Y H:i') }}{{ $pedido->pago_em ? ' · pago em '.$pedido->pago_em->format('d/m/Y H:i') : '' }}</p>
+        </section>
+
+        <section class="cartao p-5 lg:col-span-2">
+            <h2 class="mb-3 font-semibold">Pagamentos</h2>
+            @forelse ($pedido->cobranca?->pagamentos ?? [] as $pagamento)
+                <div class="flex flex-wrap justify-between gap-2 border-b border-zinc-100 py-2 text-sm last:border-0">
+                    <span>{{ $pagamento->rotuloMetodo() }}{{ $pagamento->parcelas > 1 ? " em {$pagamento->parcelas}x" : '' }}
+                        <span class="text-xs text-zinc-500">· {{ $pagamento->origem === 'simulador' ? 'simulador' : 'Mercado Pago' }} · {{ $pagamento->created_at->format('d/m H:i') }}</span>
+                        @if ($pagamento->motivo_recusa) <span class="block text-xs text-red-700">{{ $pagamento->motivo_recusa }}</span> @endif
+                    </span>
+                    <span class="text-right">{{ Dinheiro::formatar($pagamento->valor_bruto_centavos) }}
+                        <span class="block text-xs text-zinc-500">{{ Pagamento::STATUS[$pagamento->status] ?? $pagamento->status }}{{ $pagamento->juros_centavos ? ' · juros '.Dinheiro::formatar($pagamento->juros_centavos) : '' }}</span>
+                    </span>
+                </div>
+            @empty
+                <p class="text-sm text-zinc-600">Nenhuma tentativa de pagamento ainda.</p>
+            @endforelse
+        </section>
+
+        <section class="cartao p-5 text-sm">
+            <h2 class="mb-3 font-semibold">Histórico</h2>
+            <ol class="space-y-2">
+                @foreach ($pedido->historico as $linha)
+                    <li>
+                        <span class="font-medium">{{ Pedido::STATUS[$linha->para] ?? $linha->para }}</span>
+                        <span class="block text-xs text-zinc-500">{{ $linha->created_at->format('d/m/Y H:i') }} · {{ $linha->usuario?->nome ?? 'cliente / sistema' }}</span>
+                        @if ($linha->observacao) <span class="block text-xs text-zinc-700">{{ $linha->observacao }}</span> @endif
+                    </li>
+                @endforeach
+            </ol>
+        </section>
+    </div>
+
+    @if (in_array($pedido->status, ['aguardando_pagamento', 'expirado'], true))
+        <form method="POST" action="{{ route('admin.pedidos.cancelar', $pedido) }}" class="cartao mt-4 max-w-xl space-y-3 p-5"
+              onsubmit="return confirm('Cancelar o pedido {{ $pedido->codigo }}?')">
+            @csrf
+            @method('PATCH')
+            <h2 class="font-semibold">Cancelar pedido não pago</h2>
+            <x-campo nome="motivo" rotulo="Motivo" maxlength="200" required />
+            <button type="submit" class="btn btn-perigo">Cancelar pedido</button>
+        </form>
+    @endif
+</x-layouts.admin>

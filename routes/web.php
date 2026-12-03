@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\AuditoriaController;
 use App\Http\Controllers\Admin\AutenticacaoController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\CategoriaController;
+use App\Http\Controllers\Admin\ConfiguracaoPagamentoController;
 use App\Http\Controllers\Admin\CupomController;
 use App\Http\Controllers\Admin\EquipeController;
 use App\Http\Controllers\Admin\EstoqueController;
@@ -13,11 +14,14 @@ use App\Http\Controllers\Admin\LojaController;
 use App\Http\Controllers\Admin\MinhaContaController;
 use App\Http\Controllers\Admin\PaginaController;
 use App\Http\Controllers\Admin\ParcelamentoController;
+use App\Http\Controllers\Admin\PedidoController;
 use App\Http\Controllers\Admin\ProdutoController;
 use App\Http\Controllers\Admin\SenhaController;
 use App\Http\Controllers\Admin\TabelaMedidasController;
 use App\Http\Controllers\Admin\VariacaoController;
+use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\LojaController as LojaPublicaController;
+use App\Http\Controllers\PagamentoController;
 use App\Models\Pagina;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +37,20 @@ Route::name('loja.')->controller(LojaPublicaController::class)->group(function (
     Route::post('carrinho/conferir', 'conferirCarrinho')->middleware('throttle:60,1')->name('carrinho.conferir');
     Route::get('equipe', 'equipe')->name('equipe');
     Route::get('{pagina}', 'pagina')->whereIn('pagina', array_keys(Pagina::FIXAS))->name('pagina');
+});
+
+// Checkout e pagamento (M8)
+Route::name('loja.')->group(function () {
+    Route::get('checkout', [CheckoutController::class, 'show'])->name('checkout');
+    Route::post('checkout', [CheckoutController::class, 'finalizar'])->middleware('throttle:10,1')->name('checkout.finalizar');
+
+    Route::prefix('pagamento/{cobranca}')->name('pagamento')->controller(PagamentoController::class)->group(function () {
+        Route::get('/', 'show')->name('');
+        Route::get('situacao', 'situacao')->middleware('throttle:60,1')->name('.situacao');
+        Route::post('pix', 'pix')->middleware('throttle:10,1')->name('.pix');
+        Route::post('cartao', 'cartao')->middleware('throttle:10,1')->name('.cartao');
+        Route::post('simular', 'simular')->middleware('throttle:30,1')->name('.simular');
+    });
 });
 
 /*
@@ -107,6 +125,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::resource('medidas', TabelaMedidasController::class)->parameters(['medidas' => 'tabela'])->except('show');
 
         // Vendas
+        Route::get('pedidos', [PedidoController::class, 'index'])->name('pedidos.index');
+        Route::get('pedidos/{pedido}', [PedidoController::class, 'show'])->name('pedidos.show');
+        Route::patch('pedidos/{pedido}/cancelar', [PedidoController::class, 'cancelar'])->name('pedidos.cancelar');
+        Route::get('pagamentos', [ConfiguracaoPagamentoController::class, 'edit'])->name('pagamentos.edit');
+        Route::put('pagamentos', [ConfiguracaoPagamentoController::class, 'update'])->name('pagamentos.update');
         Route::resource('cupons', CupomController::class)->parameters(['cupons' => 'cupom'])->except('show');
         Route::get('parcelamento', [ParcelamentoController::class, 'edit'])->name('parcelamento.edit');
         Route::put('parcelamento', [ParcelamentoController::class, 'update'])->name('parcelamento.update');

@@ -47,6 +47,12 @@
 </head>
 <body class="flex min-h-screen flex-col bg-white text-zinc-900 antialiased"
       x-data="{ menuAberto: false }">
+    @if (app(App\Modulos\Pagamentos\ConfiguracaoPagamento::class)->modoTeste())
+        {{-- RF-LOJ-13 --}}
+        <div class="bg-amber-300 px-4 py-1.5 text-center text-xs font-bold tracking-wide text-amber-950 uppercase" role="status">
+            Modo teste: pagamentos não são reais e nenhum pedido será entregue
+        </div>
+    @endif
 
 
     {{-- Cabeçalho --}}

@@ -88,8 +88,11 @@
                        x-text="resposta.parcelamento ? 'ou até ' + resposta.parcelamento.parcelas + 'x de ' + reais(resposta.parcelamento.valor_parcela) + ' no cartão (com juros)' : ''"></p>
                     <p class="mt-2 text-sm text-amber-800" x-show="resposta.aviso" x-text="resposta.aviso"></p>
                     <p class="mt-2 text-sm text-amber-800" x-show="!resposta.aviso && !resposta.pode_finalizar">Resolva os itens marcados em vermelho para continuar.</p>
-                    <button type="button" disabled class="btn btn-primario mt-4 w-full py-3 text-base opacity-60">Finalizar compra</button>
-                    <p class="mt-2 text-xs text-zinc-500">O pagamento online (PIX e cartão) está chegando. Por enquanto, fale com a atlética para comprar.</p>
+                    <a href="{{ route('loja.checkout') }}" class="btn btn-primario mt-4 w-full py-3 text-base"
+                       x-show="resposta.pode_finalizar && resposta.tipo === 'estoque'">Finalizar compra</a>
+                    <button type="button" disabled class="btn btn-primario mt-4 w-full py-3 text-base opacity-60"
+                            x-show="!(resposta.pode_finalizar && resposta.tipo === 'estoque')">Finalizar compra</button>
+                    <p class="mt-2 text-xs text-zinc-500" x-show="resposta.tipo === 'encomenda'">As reservas de encomenda abrem junto com as campanhas.</p>
                     <p class="mt-3 text-xs text-zinc-500">Retirada em mãos na atlética. Os preços e a disponibilidade são conferidos de novo ao finalizar.</p>
                     <button type="button" class="mt-4 text-sm font-semibold text-zinc-600 hover:underline"
                             @click="if (confirm('Esvaziar o carrinho?')) $store.carrinho.esvaziar()">Esvaziar carrinho</button>
