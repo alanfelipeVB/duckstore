@@ -15,6 +15,7 @@ Loja virtual da atlética de Odontologia da Afya FIPMoc (Montes Claros – MG). 
 | 5 | [Modelagem do banco de dados](05-modelo-de-dados.md) | Tabelas, campos e relacionamentos |
 | 6 | [Arquitetura](06-arquitetura.md) | Stack, módulos, tarefas agendadas, integrações, hospedagem |
 | 7 | [Plano de desenvolvimento](07-plano-de-desenvolvimento.md) | Etapas de implementação (M0–M14) |
+| 8 | [Textos dos e-mails](08-textos-dos-emails.md) | Assunto e corpo dos 17 e-mails automáticos (M10) |
 
 ## Decisões de levantamento (Etapas 1–6)
 
