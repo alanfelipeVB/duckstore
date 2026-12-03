@@ -12,6 +12,7 @@ use App\Models\ImagemProduto;
 use App\Models\Integrante;
 use App\Models\ItemKit;
 use App\Models\Pagina;
+use App\Models\Pedido;
 use App\Models\Produto;
 use App\Models\TabelaJuros;
 use App\Models\TabelaMedidas;
@@ -58,6 +59,7 @@ class AppServiceProvider extends ServiceProvider
             'item_kit' => ItemKit::class,
             'cupom' => Cupom::class,
             'tabela_juros' => TabelaJuros::class,
+            'pedido' => Pedido::class,
         ]);
     }
 }

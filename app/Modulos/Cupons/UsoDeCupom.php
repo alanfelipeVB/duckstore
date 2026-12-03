@@ -3,29 +3,40 @@
 namespace App\Modulos\Cupons;
 
 use App\Models\Cupom;
+use App\Models\Pedido;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Quantas vagas de um cupom estão ocupadas (RN-47): pedidos pagos (consumidas) e pedidos
- * aguardando pagamento ou reservados dentro do prazo (ocupando).
+ * aguardando pagamento dentro do prazo (ocupando). Expirou, cancelou ou não pagou: a vaga volta.
  *
- * Os pedidos entram no M8; até lá não há uso. O checkout (M8) também trava o cupom
- * (lockForUpdate) na mesma transação que cria o pedido, para dois clientes não pegarem a última vaga.
+ * O checkout trava o cupom (lockForUpdate) na mesma transação que cria o pedido,
+ * para dois clientes não pegarem a última vaga.
  */
 class UsoDeCupom
 {
     public function ocupados(Cupom $cupom): int
     {
-        return 0;
+        return $this->consulta($cupom)->count();
     }
 
     public function ocupadosPorEmail(Cupom $cupom, string $email): int
     {
-        return 0;
+        return $this->consulta($cupom)->where('cliente_email', mb_strtolower(trim($email)))->count();
     }
 
-    /** Pode ser excluído só se nunca foi usado (depois disso, apenas desativar). */
+    /** Pode ser excluído só se nunca entrou em pedido (depois disso, apenas desativar). */
     public function foiUsado(Cupom $cupom): bool
     {
-        return false;
+        return Pedido::query()->where('cupom_id', $cupom->id)->exists();
+    }
+
+    /** @return Builder<Pedido> */
+    private function consulta(Cupom $cupom): Builder
+    {
+        return Pedido::query()
+            ->where('cupom_id', $cupom->id)
+            ->where(fn (Builder $q) => $q->whereIn('status', Pedido::PAGOS)
+                ->orWhere(fn (Builder $q) => $q->reservando()));
     }
 }

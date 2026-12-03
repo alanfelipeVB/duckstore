@@ -6,17 +6,24 @@ use App\Models\MovimentacaoEstoque;
 use App\Models\Produto;
 use App\Models\Variacao;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
  * Único caminho para mudar a quantidade em estoque: toda mudança gera uma movimentação permanente.
  *
- * Físico = peças na atlética. Reservado = peças em pedidos aguardando pagamento (RN-14, entra no M8).
+ * Físico = peças na atlética. Reservado = peças em pedidos aguardando pagamento dentro do prazo (RN-14).
  * Disponível = físico − reservado.
  */
 class Estoque
 {
+    /** Movimentações automáticas feitas pelo cliente ou pelo provedor de pagamento. */
+    private const SEM_AUTOR = ['venda_online', 'devolucao_estorno'];
+
+    /** @var ?array<int, int> variacao_id => peças reservadas (lido uma vez por instância) */
+    private ?array $reservas = null;
+
     public function entrada(Variacao $variacao, int $quantidade, ?string $observacao = null): MovimentacaoEstoque
     {
         $this->exigirPositiva($quantidade);
@@ -78,10 +85,32 @@ class Estoque
         return $this->aplicar($variacao, $tipo, fn () => $quantidade, $observacao, pedidoId: $pedidoId);
     }
 
-    /** Peças em pedidos aguardando pagamento dentro do prazo. Pedidos entram no M8; até lá, zero. */
+    /** Peças em pedidos aguardando pagamento dentro do prazo (inclui peças de kits). */
     public function reservado(Variacao $variacao): int
     {
-        return 0;
+        $this->reservas ??= $this->consultaReservas()->pluck('reservado', 'variacao_id')->map(fn ($q) => (int) $q)->all();
+
+        return $this->reservas[$variacao->id] ?? 0;
+    }
+
+    /** Descarta a leitura das reservas (o checkout chama depois de travar as variações). */
+    public function esquecerReservas(): void
+    {
+        $this->reservas = null;
+    }
+
+    /** variacao_id, reservado: soma das peças em pedidos que ainda seguram estoque. */
+    public function consultaReservas(): QueryBuilder
+    {
+        return DB::table('itens_pedido')
+            ->join('pedidos', 'pedidos.id', '=', 'itens_pedido.pedido_id')
+            ->join('cobrancas', 'cobrancas.id', '=', 'pedidos.cobranca_id')
+            ->where('pedidos.tipo', 'estoque')
+            ->where('pedidos.status', 'aguardando_pagamento')
+            ->where('cobrancas.expira_em', '>', now())
+            ->whereNotNull('itens_pedido.variacao_id')
+            ->groupBy('itens_pedido.variacao_id')
+            ->select('itens_pedido.variacao_id', DB::raw('sum(itens_pedido.quantidade) as reservado'));
     }
 
     public function disponivel(Variacao $variacao): int
@@ -110,8 +139,8 @@ class Estoque
             ->where('produtos.eh_kit', false)
             ->where('produtos.ativo', true)
             ->where('variacoes.ativo', true)
-            // Quando houver reservas (M8), a comparação passa a usar o disponível.
-            ->whereColumn('variacoes.estoque_fisico', '<=', 'produtos.limite_alerta_estoque');
+            ->leftJoinSub($this->consultaReservas(), 'reservas', 'reservas.variacao_id', '=', 'variacoes.id')
+            ->whereRaw('variacoes.estoque_fisico - coalesce(reservas.reservado, 0) <= produtos.limite_alerta_estoque');
     }
 
     /**
@@ -153,7 +182,8 @@ class Estoque
                 'quantidade' => $quantidade,
                 'estoque_apos' => $novo,
                 'pedido_id' => $pedidoId,
-                'usuario_id' => auth()->id(),
+                // Venda online e devolução por estorno acontecem sem admin (mesmo com sessão do painel aberta no navegador).
+                'usuario_id' => in_array($tipo, self::SEM_AUTOR, true) ? null : auth()->id(),
                 'observacao' => $observacao !== null && trim($observacao) !== '' ? trim($observacao) : null,
             ]);
         });

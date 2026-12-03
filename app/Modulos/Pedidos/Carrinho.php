@@ -17,7 +17,7 @@ use Illuminate\Support\Collection;
  * Confere o carrinho guardado no aparelho do cliente: o navegador só guarda ids e quantidades;
  * nome, preço e disponibilidade vêm sempre daqui (o cliente nunca define preço).
  *
- * O checkout (M8) usa a mesma conferência antes de criar o pedido.
+ * O checkout usa a mesma conferência (paraPedido) antes de criar o pedido.
  */
 class Carrinho
 {
@@ -38,6 +38,21 @@ class Carrinho
      * @return array<string, mixed>
      */
     public function conferir(array $itens, ?string $cupom = null, ?string $email = null): array
+    {
+        return $this->montar($itens, $cupom, $email)['resumo'];
+    }
+
+    /**
+     * Para o checkout: o mesmo resumo e as linhas válidas com os modelos (produto, variação, peças do kit).
+     *
+     * @return array{resumo: array<string, mixed>, linhas: list<array<string, mixed>>, variacoes: list<int>}
+     */
+    public function paraPedido(array $itens, ?string $cupom, ?string $email): array
+    {
+        return $this->montar($itens, $cupom, $email);
+    }
+
+    private function montar(array $itens, ?string $cupom, ?string $email): array
     {
         $itens = array_slice(array_values($itens), 0, self::MAX_ITENS);
         $produtos = $this->vitrine->consulta()
@@ -62,11 +77,8 @@ class Carrinho
             ? 'Pronta entrega e encomenda não podem ir no mesmo carrinho. Remova os itens de um dos tipos.'
             : null;
 
-        $linhas = array_map(function (array $linha) {
-            unset($linha['_variacoes']);
-
-            return $linha;
-        }, $linhas);
+        $internas = $linhas;
+        $linhas = array_map(fn (array $linha) => array_filter($linha, fn ($chave) => ! str_starts_with($chave, '_'), ARRAY_FILTER_USE_KEY), $linhas);
 
         $validas = array_filter($linhas, fn ($l) => $l['ok']);
         $subtotal = array_sum(array_column($validas, 'subtotal'));
@@ -74,7 +86,7 @@ class Carrinho
         $total = $subtotal - ($resultadoCupom['desconto'] ?? 0);
         $maior = $this->juros->maiorOpcao($total);
 
-        return [
+        $resumo = [
             'tipo' => $tipos->count() === 1 ? $tipos->first() : null,
             'itens' => array_values($linhas),
             'subtotal' => $subtotal,
@@ -84,6 +96,12 @@ class Carrinho
             'parcelamento' => $maior ? ['parcelas' => $maior['parcelas'], 'valor_parcela' => $maior['valor_parcela']] : null,
             'pode_finalizar' => $validas !== [] && count($validas) === count($linhas) && $aviso === null,
             'aviso' => $aviso,
+        ];
+
+        return [
+            'resumo' => $resumo,
+            'linhas' => array_values(array_filter($internas, fn ($l) => $l['ok'])),
+            'variacoes' => array_keys($demanda),
         ];
     }
 
@@ -157,6 +175,8 @@ class Carrinho
             'preco_unitario' => $preco,
             'subtotal' => $preco * $base['quantidade'],
             '_variacoes' => [$variacao->id => $base['quantidade']],
+            '_produto' => $produto,
+            '_variacao' => $variacao,
         ];
     }
 
@@ -172,6 +192,7 @@ class Carrinho
 
         $detalhes = [];
         $variacoes = [];
+        $pecas = [];
         foreach ($esperadas as $i => $componente) {
             /** @var ?Variacao $variacao */
             $variacao = $componente->variacoes->firstWhere('id', (int) $escolhidas[$i]);
@@ -179,6 +200,7 @@ class Carrinho
                 return $this->erro("A opção escolhida para {$componente->nome} não está mais disponível.", $base);
             }
             $detalhes[] = $componente->nome.($variacao->descricao() === 'Único' ? '' : ' ('.$variacao->descricao().')');
+            $pecas[] = ['produto' => $componente, 'variacao' => $variacao];
             $variacoes[$variacao->id] = ($variacoes[$variacao->id] ?? 0) + $base['quantidade'];
         }
 
@@ -190,6 +212,8 @@ class Carrinho
             'preco_unitario' => $kit->preco_centavos,
             'subtotal' => $kit->preco_centavos * $base['quantidade'],
             '_variacoes' => $variacoes,
+            '_produto' => $kit,
+            '_pecas' => $pecas,
         ];
     }
 

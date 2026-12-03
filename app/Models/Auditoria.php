@@ -41,6 +41,7 @@ class Auditoria extends Model
         'administrador_criado' => 'Administrador criado',
         'administrador_ativado' => 'Administrador reativado',
         'administrador_desativado' => 'Administrador desativado',
+        'pedido_cancelado' => 'Pedido cancelado',
     ];
 
     /** Nome legível de cada tipo de entidade. */
@@ -60,6 +61,7 @@ class Auditoria extends Model
         'item_kit' => 'Peça de kit',
         'cupom' => 'Cupom',
         'tabela_juros' => 'Juros do parcelamento',
+        'pedido' => 'Pedido',
     ];
 
     protected function casts(): array

@@ -1,3 +1,6 @@
 <?php
 
-// Tarefas agendadas serão registradas aqui a partir do M8.
+use Illuminate\Support\Facades\Schedule;
+
+// Na hospedagem, o cron chama "php artisan schedule:run" a cada minuto (doc 6.4).
+Schedule::command('pedidos:expirar')->everyMinute()->withoutOverlapping();
