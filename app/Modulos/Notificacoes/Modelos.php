@@ -36,8 +36,8 @@ class Modelos
         'campanha_cancelada' => ['rf' => 'RF-NOT-12', 'rotulo' => 'Campanha cancelada', 'ligado' => false],
         'estorno' => ['rf' => 'RF-NOT-13', 'rotulo' => 'Estorno de pagamento', 'ligado' => true],
         'troca_registrada' => ['rf' => 'RF-NOT-14', 'rotulo' => 'Troca registrada', 'ligado' => false],
-        'venda_manual' => ['rf' => 'RF-NOT-15', 'rotulo' => 'Venda manual confirmada', 'ligado' => false],
-        'pagamento_manual' => ['rf' => 'RF-NOT-16', 'rotulo' => 'Pagamento manual confirmado', 'ligado' => false],
+        'venda_manual' => ['rf' => 'RF-NOT-15', 'rotulo' => 'Venda manual confirmada', 'ligado' => true],
+        'pagamento_manual' => ['rf' => 'RF-NOT-16', 'rotulo' => 'Pagamento manual confirmado', 'ligado' => true],
         'alerta_admin' => ['rf' => 'RF-NOT-17', 'rotulo' => 'Alerta ao admin: estorno ou contestação', 'ligado' => true],
     ];
 
@@ -171,6 +171,7 @@ class Modelos
             'subtotal' => Dinheiro::formatar($pedido->subtotal_centavos),
             'cupom' => $pedido->desconto_cupom_centavos > 0 ? ($pedido->cupom?->codigo ?? 'Cupom') : null,
             'desconto' => Dinheiro::formatar($pedido->desconto_cupom_centavos),
+            'desconto_manual' => $pedido->desconto_manual_centavos > 0 ? Dinheiro::formatar($pedido->desconto_manual_centavos) : null,
             'total' => Dinheiro::formatar($pedido->total_centavos),
         ];
     }

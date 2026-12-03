@@ -96,7 +96,7 @@ class Checkout
             ]);
 
             foreach ($conferido['linhas'] as $linha) {
-                $this->criarItem($pedido, $linha);
+                ItensDoPedido::criar($pedido, $linha);
             }
             $this->status->iniciar($pedido);
 
@@ -109,32 +109,5 @@ class Checkout
 
             return $pedido->fresh();
         });
-    }
-
-    private function criarItem(Pedido $pedido, array $linha): void
-    {
-        $item = $pedido->itens()->create([
-            'produto_id' => $linha['_produto']->id,
-            'variacao_id' => isset($linha['_variacao']) ? $linha['_variacao']->id : null,
-            'nome_produto' => $linha['nome'],
-            'descricao_variacao' => $linha['detalhe'],
-            'quantidade' => $linha['quantidade'],
-            'preco_unitario_centavos' => $linha['preco_unitario'],
-            'total_centavos' => $linha['subtotal'],
-        ]);
-
-        // Kit: uma linha por peça, com a variação escolhida (é ela que reserva e baixa o estoque).
-        foreach ($linha['_pecas'] ?? [] as $peca) {
-            $pedido->itens()->create([
-                'produto_id' => $peca['produto']->id,
-                'variacao_id' => $peca['variacao']->id,
-                'item_kit_pai_id' => $item->id,
-                'nome_produto' => $peca['produto']->nome,
-                'descricao_variacao' => $peca['variacao']->descricao() === 'Único' ? null : $peca['variacao']->descricao(),
-                'quantidade' => $linha['quantidade'],
-                'preco_unitario_centavos' => 0,
-                'total_centavos' => 0,
-            ]);
-        }
     }
 }

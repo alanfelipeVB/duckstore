@@ -18,10 +18,10 @@ class StatusDoPedido
 {
     public function __construct(private readonly Estoque $estoque) {}
 
-    public function iniciar(Pedido $pedido): void
+    /** @param ?int $usuarioId admin, em venda/reserva manual; online fica sem autor, mesmo com sessão do painel aberta. */
+    public function iniciar(Pedido $pedido, ?int $usuarioId = null, ?string $observacao = null): void
     {
-        // Feito pelo cliente: sem autor, mesmo que o navegador tenha uma sessão do painel aberta.
-        HistoricoStatus::create(['pedido_id' => $pedido->id, 'de' => null, 'para' => $pedido->status, 'usuario_id' => null]);
+        HistoricoStatus::create(['pedido_id' => $pedido->id, 'de' => null, 'para' => $pedido->status, 'usuario_id' => $usuarioId, 'observacao' => $observacao]);
     }
 
     /**
@@ -31,9 +31,9 @@ class StatusDoPedido
      * Encomenda: reserva paga depois de "Não pago" é aceita com alerta (conferir se ainda entra na produção);
      * reserva cancelada pelo admin não volta a valer.
      */
-    public function pagar(Pedido $pedido): void
+    public function pagar(Pedido $pedido, ?PagamentoManual $manual = null): void
     {
-        DB::transaction(function () use ($pedido) {
+        DB::transaction(function () use ($pedido, $manual) {
             $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
 
             $aceitos = $pedido->tipo === 'encomenda'
@@ -53,11 +53,17 @@ class StatusDoPedido
                 $pedido->precisa_atencao = true; // o admin tinha cancelado: decidir o que fazer
             } elseif ($pedido->status === 'nao_pago') {
                 $pedido->precisa_atencao = true;
-                $observacao .= ' Conferir se ainda entra na produção; se não, estornar pelo Mercado Pago.';
+                $observacao .= $manual
+                    ? ' Conferir se ainda entra na produção; se não, devolver o valor ao cliente.'
+                    : ' Conferir se ainda entra na produção; se não, estornar pelo Mercado Pago.';
             }
 
-            $pedido->pago_em = now();
-            $this->mudar($pedido, 'pago', $observacao);
+            if ($manual !== null) {
+                $observacao = trim($manual->descricao().'. '.$observacao);
+            }
+
+            $pedido->pago_em = $manual?->pagoEm ?? now();
+            $this->mudar($pedido, 'pago', $observacao, $manual !== null ? auth()->id() : null);
         });
     }
 
@@ -201,7 +207,7 @@ class StatusDoPedido
     {
         $saldo = MovimentacaoEstoque::query()
             ->where('pedido_id', $pedido->id)
-            ->whereIn('tipo', ['venda_online', 'devolucao_estorno'])
+            ->whereIn('tipo', ['venda_online', 'venda_manual', 'devolucao_estorno'])
             ->groupBy('variacao_id')
             ->selectRaw('variacao_id, SUM(quantidade) AS saldo')
             ->pluck('saldo', 'variacao_id')
@@ -281,7 +287,8 @@ class StatusDoPedido
         }
 
         foreach ($variacoes as $variacao) {
-            $this->estoque->movimentar($variacao, 'venda_online', -$demanda[$variacao->id], "Pedido {$pedido->codigo}", $pedido->id);
+            $tipo = $pedido->canal === 'manual' ? 'venda_manual' : 'venda_online';
+            $this->estoque->movimentar($variacao, $tipo, -$demanda[$variacao->id], "Pedido {$pedido->codigo}", $pedido->id);
         }
 
         return true;

@@ -52,12 +52,16 @@ class Carrinho
      *
      * @return array{resumo: array<string, mixed>, linhas: list<array<string, mixed>>, variacoes: list<int>}
      */
-    public function paraPedido(array $itens, ?string $cupom, ?string $email): array
+    public function paraPedido(array $itens, ?string $cupom, ?string $email, bool $manual = false): array
     {
-        return $this->montar($itens, $cupom, $email);
+        return $this->montar($itens, $cupom, $email, $manual);
     }
 
-    private function montar(array $itens, ?string $cupom, ?string $email): array
+    /**
+     * @param  bool  $manual  venda/reserva pelo painel: encomenda aceita reserva até a Data Y (RN-31) e
+     *                        cupom com regra por e-mail exige o e-mail (não há checkout depois para confirmar).
+     */
+    private function montar(array $itens, ?string $cupom, ?string $email, bool $manual = false): array
     {
         $itens = array_slice(array_values($itens), 0, self::MAX_ITENS);
         $produtos = $this->vitrine->consulta()
@@ -68,7 +72,7 @@ class Carrinho
         $demanda = []; // variacao_id => peças pedidas no carrinho todo
 
         foreach ($itens as $i => $item) {
-            $linhas[$i] = $this->linha($item, $produtos);
+            $linhas[$i] = $this->linha($item, $produtos, $manual);
 
             // Encomenda é produzida depois: não consome estoque.
             if (($linhas[$i]['tipo'] ?? null) === 'estoque') {
@@ -94,7 +98,7 @@ class Carrinho
 
         $validas = array_filter($linhas, fn ($l) => $l['ok']);
         $subtotal = array_sum(array_column($validas, 'subtotal'));
-        $resultadoCupom = $this->cupom($cupom, $validas, $email);
+        $resultadoCupom = $this->cupom($cupom, $validas, $email, $manual);
         $total = $subtotal - ($resultadoCupom['desconto'] ?? 0);
         $maior = $this->juros->maiorOpcao($total);
 
@@ -124,7 +128,7 @@ class Carrinho
     }
 
     /** @return ?array{codigo: string, valido: bool, desconto: int, mensagem: ?string, depende_do_email: bool} */
-    private function cupom(?string $codigo, array $validas, ?string $email): ?array
+    private function cupom(?string $codigo, array $validas, ?string $email, bool $manual = false): ?array
     {
         if ($codigo === null || trim($codigo) === '') {
             return null;
@@ -132,6 +136,16 @@ class Carrinho
 
         $itens = array_map(fn ($l) => ['produto_id' => $l['produto_id'], 'subtotal' => $l['subtotal']], array_values($validas));
         $resultado = $this->cupons->avaliar($codigo, $itens, $email);
+
+        if ($manual && $resultado->valido && $resultado->dependeDoEmail) {
+            return [
+                'codigo' => Cupom::normalizarCodigo($codigo),
+                'valido' => false,
+                'desconto' => 0,
+                'mensagem' => 'Este cupom tem regra por e-mail: informe o e-mail do cliente.',
+                'depende_do_email' => true,
+            ];
+        }
 
         return [
             'codigo' => Cupom::normalizarCodigo($codigo),
@@ -144,7 +158,7 @@ class Carrinho
     }
 
     /** @param Collection<int, Produto> $produtos */
-    private function linha(array $item, Collection $produtos): array
+    private function linha(array $item, Collection $produtos, bool $manual = false): array
     {
         $quantidade = filter_var($item['quantidade'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => self::MAX_QUANTIDADE]]);
         $produto = $produtos->get((int) ($item['produto_id'] ?? 0));
@@ -166,7 +180,11 @@ class Carrinho
             return $this->erro('Quantidade inválida (de 1 a '.self::MAX_QUANTIDADE.').', $base);
         }
 
-        if ($produto->ehEncomenda() && ! $produto->campanha->reservasAbertas()) {
+        if ($manual && $produto->ehEncomenda()) {
+            if (! $produto->campanha->aceitaReservaManual()) {
+                return $this->erro('Esta campanha não aceita mais reservas (passou da Data Y).', $base);
+            }
+        } elseif ($produto->ehEncomenda() && ! $produto->campanha->reservasAbertas()) {
             return $this->erro($produto->campanha->reservasAindaNaoAbriram()
                 ? 'As reservas desta campanha ainda não abriram.'
                 : 'As reservas desta campanha já fecharam.', $base);
