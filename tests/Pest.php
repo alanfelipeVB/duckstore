@@ -87,3 +87,24 @@ function variacaoDe(Produto $produto, string $tamanho = ''): int
 {
     return $produto->variacoes()->where('tamanho', $tamanho)->value('id');
 }
+
+/** Reserva de encomenda pela loja (M9). */
+function dadosReserva(array $itens, array $extra = []): array
+{
+    return [
+        'itens' => $itens,
+        'nome' => 'Bia Lima', 'email' => 'bia@x.com', 'whatsapp' => '38988887777', 'curso' => 'Odontologia', 'periodo' => '2º',
+        'aceite_termos' => true, 'aceite_sem_reembolso' => true,
+        ...$extra,
+    ];
+}
+
+function reservar(array $dados)
+{
+    return test()->postJson(route('loja.checkout.finalizar'), $dados);
+}
+
+function linhaEncomenda(Produto $produto, string $tamanho = '', int $quantidade = 1, array $personalizacao = []): array
+{
+    return ['produto_id' => $produto->id, 'variacao_id' => variacaoDe($produto, $tamanho), 'quantidade' => $quantidade, 'personalizacao' => $personalizacao];
+}

@@ -12,26 +12,6 @@ use App\Models\Variacao;
 use App\Modulos\Catalogo\GeradorDeVariacoes;
 use App\Modulos\Conteudo\Configuracoes;
 
-function dadosReserva(array $itens, array $extra = []): array
-{
-    return [
-        'itens' => $itens,
-        'nome' => 'Bia Lima', 'email' => 'bia@x.com', 'whatsapp' => '38988887777', 'curso' => 'Odontologia', 'periodo' => '2º',
-        'aceite_termos' => true, 'aceite_sem_reembolso' => true,
-        ...$extra,
-    ];
-}
-
-function reservar(array $dados)
-{
-    return test()->postJson(route('loja.checkout.finalizar'), $dados);
-}
-
-function linhaEncomenda(Produto $produto, string $tamanho = '', int $quantidade = 1, array $personalizacao = []): array
-{
-    return ['produto_id' => $produto->id, 'variacao_id' => variacaoDe($produto, $tamanho), 'quantidade' => $quantidade, 'personalizacao' => $personalizacao];
-}
-
 function dadosCampanha(array $extra = []): array
 {
     return [
@@ -269,7 +249,7 @@ it('o painel mostra a reserva com a personalização e o link do cliente', funct
     $this->get(route('admin.pedidos.show', $pedido))->assertOk()->assertSee('Reservado')->assertSee('Apelido')->assertSee('Bibi')
         ->assertSee('Encomenda · Moletons 2027')->assertSee(route('loja.pagamento', $pedido->cobranca));
     $this->get(route('admin.campanhas.edit', $pedido->campanha))->assertOk()->assertSee('Bia Lima')->assertSee('1 reserva(s) de 1 cliente(s)')
-        ->assertSee('Copiar link do cliente');
+        ->assertSee('Copiar link')->assertSee('Reservadas · 1')->assertSee($pedido->codigo);
 });
 
 it('variação com pedido não é apagada ao gerar as variações de novo', function () {
