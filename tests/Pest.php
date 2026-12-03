@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Campanha;
 use App\Models\Produto;
 use App\Modulos\Catalogo\GeradorDeVariacoes;
 use App\Modulos\Estoque\Estoque;
@@ -44,6 +45,42 @@ function lojaKit(array $componentes, array $dados = []): Produto
     }
 
     return $kit;
+}
+
+/** Campanha publicada com reservas abertas (passe datas para outros momentos). */
+function lojaCampanha(array $dados = [], string $status = 'aberta'): Campanha
+{
+    $campanha = Campanha::create([
+        'nome' => 'Moletons 2027',
+        'reservas_abrem_em' => now()->subDay(),
+        'data_x' => now()->addDays(7),
+        'data_y' => now()->addDays(14),
+        'data_y_original' => $dados['data_y'] ?? now()->addDays(14),
+        ...$dados,
+    ]);
+    $campanha->forceFill(['status' => $status])->save();
+
+    return $campanha->fresh();
+}
+
+/** Produto de encomenda numa campanha (a campanha é criada se não vier). */
+function lojaEncomenda(string $nome, ?Campanha $campanha = null, array $tamanhos = [], array $dados = []): Produto
+{
+    $campanha ??= lojaCampanha();
+    $produto = Produto::create(['tipo' => 'encomenda', 'campanha_id' => $campanha->id, 'nome' => $nome, 'preco_centavos' => 8990, 'ativo' => true, ...$dados]);
+    if ($tamanhos === []) {
+        $produto->variacoes()->create(['ordem' => 1]);
+    } else {
+        app(GeradorDeVariacoes::class)->gerar($produto, $tamanhos, [], []);
+    }
+
+    return $produto->fresh();
+}
+
+/** Conferência do carrinho pela rota pública. */
+function conferir(array $itens): array
+{
+    return test()->postJson(route('loja.carrinho.conferir'), ['itens' => $itens])->assertOk()->json();
 }
 
 function variacaoDe(Produto $produto, string $tamanho = ''): int

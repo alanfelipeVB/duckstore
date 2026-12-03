@@ -109,10 +109,10 @@ it('valida os dados do cliente e o aceite dos termos', function () {
     expect(Pedido::count())->toBe(0);
 });
 
-it('recusa carrinho com itens de encomenda', function () {
-    $encomenda = lojaProduto('Moletom', dados: ['tipo' => 'encomenda']);
+it('carrinho de encomenda exige o aceite de que não há reembolso', function () {
+    $encomenda = lojaEncomenda('Moletom');
 
-    finalizar(dadosCheckout([linhaDe($encomenda)]))->assertStatus(409);
+    finalizar(dadosCheckout([linhaDe($encomenda)]))->assertStatus(422)->assertJsonValidationErrors('aceite_sem_reembolso');
 });
 
 it('não vende quando o pagamento está indisponível', function () {

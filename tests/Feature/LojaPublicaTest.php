@@ -75,11 +75,14 @@ it('filtra por categoria, tamanho, kits, busca e ordena por preço', function ()
     $this->get(route('loja.pronta-entrega', ['ordem' => 'invalida']))->assertSessionHasErrors('ordem');
 });
 
-it('encomenda aparece como em breve, sem botão de compra', function () {
-    $jaleco = lojaProduto('Jaleco Bordado', dados: ['tipo' => 'encomenda']);
+it('encomenda de campanha que ainda não abriu aparece como em breve, sem botão de compra', function () {
+    $campanha = lojaCampanha(['reservas_abrem_em' => now()->addDay()]);
+    $jaleco = lojaEncomenda('Jaleco Bordado', $campanha);
     $jaleco->camposPersonalizacao()->create(['rotulo' => 'Nome bordado', 'tipo' => 'texto', 'max_caracteres' => 20, 'ordem' => 1]);
+    lojaProduto('Sem Campanha', dados: ['tipo' => 'encomenda']);
 
-    $this->get(route('loja.encomendas'))->assertOk()->assertSee('Jaleco Bordado')->assertSee('em breve');
+    $this->get(route('loja.encomendas'))->assertOk()->assertSee('Jaleco Bordado')->assertSee('em breve')->assertSee('Reservas abrem em')
+        ->assertDontSee('Sem Campanha');
     $this->get(route('loja.produto', $jaleco->slug))->assertOk()
         ->assertSee('Reservas em breve')->assertSee('Nome bordado')->assertSee('até 20 caracteres')
         ->assertDontSee('Adicionar ao carrinho');
@@ -89,9 +92,9 @@ it('encomenda aparece como em breve, sem botão de compra', function () {
 it('página inicial mostra as vitrines e a prévia de link com foto do produto', function () {
     $camiseta = lojaProduto('Camiseta Patão');
     $camiseta->imagens()->create(['caminho' => 'produtos/x/grande.webp', 'caminho_miniatura' => 'produtos/x/mini.webp']);
-    lojaProduto('Jaleco', dados: ['tipo' => 'encomenda']);
+    lojaEncomenda('Jaleco');
 
-    $this->get('/')->assertOk()->assertSee('Pronta entrega')->assertSee('Camiseta Patão')->assertSee('Encomendas');
+    $this->get('/')->assertOk()->assertSee('Pronta entrega')->assertSee('Camiseta Patão')->assertSee('Moletons 2027')->assertSee('Reservas fecham em');
 
     $this->get(route('loja.produto', $camiseta->slug))
         ->assertSee('<meta property="og:title" content="Camiseta Patão">', false)
@@ -113,11 +116,6 @@ it('carrinho abre mesmo vazio (o conteúdo vem do aparelho)', function () {
 });
 
 // ---- Conferência do carrinho ----
-
-function conferir(array $itens): array
-{
-    return test()->postJson(route('loja.carrinho.conferir'), ['itens' => $itens])->assertOk()->json();
-}
 
 it('confere preço e nome pelo servidor, ignorando o que o aparelho mandar', function () {
     $camiseta = lojaProduto('Camiseta', ['P' => 5, 'GG' => 5]);
@@ -159,8 +157,9 @@ it('aponta item esgotado, removido, encomenda, kit alterado e quantidade inváli
     $esgotada = lojaProduto('Esgotada', ['P' => 0]);
     $removida = lojaProduto('Removida');
     $removida->update(['ativo' => false]);
-    $jaleco = lojaProduto('Jaleco', dados: ['tipo' => 'encomenda']);
+    $jaleco = lojaEncomenda('Jaleco', lojaCampanha(['data_x' => now()->addMinute()]));
     $camiseta = lojaProduto('Camiseta', ['P' => 5, 'M' => 5]);
+    $this->travel(2)->minutes(); // as reservas fecharam, a campanha segue na loja até a Data Y
     $kit = lojaKit([$camiseta]);
 
     $erros = collect(conferir([
@@ -176,7 +175,7 @@ it('aponta item esgotado, removido, encomenda, kit alterado e quantidade inváli
     expect($erros->all())->toBe([
         'Esgotou. Remova do carrinho ou escolha outra opção.',
         'Este produto não está mais à venda.',
-        'As reservas deste produto ainda não abriram.',
+        'As reservas desta campanha já fecharam.',
         'As peças deste kit mudaram. Escolha as opções de novo na página do kit.',
         'Quantidade inválida (de 1 a 10).',
         'Esta opção não está mais disponível. Escolha outra na página do produto.',
