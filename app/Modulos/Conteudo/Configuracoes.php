@@ -32,10 +32,15 @@ class Configuracoes
         'mp_teste_public_key' => null,
         'mp_producao_public_key' => null,
         'troca_prazo_dias' => 7,
+        // E-mail (M10): SMTP do Brevo; a chave fica em SECRETAS.
+        'email_remetente' => null,
+        'smtp_host' => 'smtp-relay.brevo.com',
+        'smtp_porta' => 587,
+        'smtp_usuario' => null,
     ];
 
     /** Configurações guardadas criptografadas (APP_KEY) e ocultas na auditoria. */
-    public const SECRETAS = ['mp_teste_access_token', 'mp_producao_access_token', 'mp_webhook_segredo'];
+    public const SECRETAS = ['mp_teste_access_token', 'mp_producao_access_token', 'mp_webhook_segredo', 'smtp_chave'];
 
     public function get(string $chave, mixed $padrao = null): mixed
     {

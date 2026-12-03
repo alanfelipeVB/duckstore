@@ -19,6 +19,8 @@ use Illuminate\View\View;
  */
 class ConfiguracaoPagamentoController extends Controller
 {
+    private const SEGREDOS = ['mp_teste_access_token', 'mp_producao_access_token', 'mp_webhook_segredo'];
+
     public function __construct(
         private readonly Configuracoes $configuracoes,
         private readonly ConfiguracaoPagamento $pagamento,
@@ -50,7 +52,7 @@ class ConfiguracaoPagamentoController extends Controller
             'mp_producao_access_token' => ['nullable', 'string', 'max:200', 'regex:/^APP_USR-[\w-]+$/'],
             'mp_webhook_segredo' => ['nullable', 'string', 'max:200'],
             'remover' => ['array'],
-            'remover.*' => [Rule::in(Configuracoes::SECRETAS)],
+            'remover.*' => [Rule::in(self::SEGREDOS)],
             'troca_prazo_dias' => ['required', 'integer', 'min:0', 'max:90'],
         ], [
             'mp_teste_public_key.regex' => 'A Public Key de teste começa com TEST-.',
@@ -77,7 +79,7 @@ class ConfiguracaoPagamentoController extends Controller
                 'troca_prazo_dias' => (int) $dados['troca_prazo_dias'],
             ]);
 
-            foreach (Configuracoes::SECRETAS as $chave) {
+            foreach (self::SEGREDOS as $chave) {
                 if (in_array($chave, $dados['remover'] ?? [], true)) {
                     $this->configuracoes->salvarSegredo($chave, null);
                 } elseif (filled($dados[$chave] ?? null)) {
