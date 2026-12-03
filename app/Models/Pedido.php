@@ -82,6 +82,12 @@ class Pedido extends Model
         return $this->belongsTo(Cliente::class);
     }
 
+    /** Admin que entregou as peças. */
+    public function entreguePor(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'retirado_por');
+    }
+
     public function cobranca(): BelongsTo
     {
         return $this->belongsTo(Cobranca::class);

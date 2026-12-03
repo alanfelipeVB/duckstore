@@ -2,7 +2,7 @@
 @include('emails.partials.teste')
 # Oi, {{ $nome }}!
 
-Este e-mail é o seu comprovante: o pedido **{{ $pedido['codigo'] }}** foi retirado em {{ $retirado_em }}.
+Este e-mail é o seu comprovante: o pedido **{{ $pedido['codigo'] }}** foi retirado em {{ $retirado_em }}{{ $retirado_por ? ' por '.$retirado_por : '' }}.
 
 @include('emails.partials.itens', ['pedido' => $pedido])
 

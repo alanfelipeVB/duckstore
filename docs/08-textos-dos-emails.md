@@ -42,13 +42,13 @@ Rascunho dos 17 e-mails automáticos (RF-NOT-01 a RF-NOT-17). Os textos são fix
 
 *Variante (pago depois do prazo e sem estoque para tudo, RN-18):* em vez de "suas peças já estão separadas", o texto diz "Recebemos seu pagamento, mas precisamos conferir algumas peças. A atlética vai falar com você por aqui ou pelo WhatsApp." O bloco "Como retirar" não aparece.
 
-### RF-NOT-02 · Retirada registrada · **M11**
+### RF-NOT-02 · Retirada registrada
 **Quando:** o admin marca o pedido como Retirado.
 **Assunto:** Retirada confirmada: pedido {código}
 
 > Oi, {primeiro nome}!
 >
-> Este e-mail é o seu comprovante: o pedido **{código}** foi retirado em {data e hora}.
+> Este e-mail é o seu comprovante: o pedido **{código}** foi retirado em {data e hora}{ por {nome de quem levou}, se não foi o cliente}.
 >
 > {lista de itens}
 >
@@ -163,7 +163,7 @@ Rascunho dos 17 e-mails automáticos (RF-NOT-01 a RF-NOT-17). Os textos são fix
 >
 > Acha que houve algum engano ou já pagou? Responda este e-mail que a atlética confere.
 
-### RF-NOT-10 · Em produção · **M11**
+### RF-NOT-10 · Em produção
 **Quando:** o admin muda para Em produção (em lote ou individual).
 **Assunto:** Suas peças da {campanha} entraram em produção
 
@@ -175,7 +175,7 @@ Rascunho dos 17 e-mails automáticos (RF-NOT-01 a RF-NOT-17). Os textos são fix
 >
 > Assim que chegarem, você recebe outro e-mail com o local e o horário de retirada.
 
-### RF-NOT-11 · Pronto para retirada · **M11**
+### RF-NOT-11 · Pronto para retirada
 **Quando:** o admin muda para Pronto para retirada (em lote ou individual).
 **Assunto:** Chegou! Retire suas peças da {campanha} 🦆
 

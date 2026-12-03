@@ -85,6 +85,37 @@ class StatusDoPedido
         $this->transicao($pedido, ['nao_pago'], 'aguardando_pagamento', $observacao, auth()->id());
     }
 
+    /** Encomenda paga vai para a produção (RN-33), em lote ou individual. */
+    public function produzir(Pedido $pedido): bool
+    {
+        return $this->avancar($pedido, 'pago', 'em_producao');
+    }
+
+    /** As peças chegaram: pronto para retirada (RN-33). */
+    public function aprontar(Pedido $pedido): bool
+    {
+        return $this->avancar($pedido, 'em_producao', 'pronto_retirada');
+    }
+
+    /**
+     * Entrega em mãos (RN-42): pronta entrega paga ou encomenda pronta. Registra data, admin e,
+     * se outra pessoa buscou, o nome dela.
+     */
+    public function retirar(Pedido $pedido, ?string $retiradoPorNome = null): void
+    {
+        DB::transaction(function () use ($pedido, $retiradoPorNome) {
+            $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+
+            if ($pedido->status !== ($pedido->tipo === 'encomenda' ? 'pronto_retirada' : 'pago')) {
+                throw new InvalidArgumentException('Este pedido não está pronto para retirada.');
+            }
+
+            $nome = filled($retiradoPorNome) ? trim($retiradoPorNome) : null;
+            $pedido->forceFill(['retirado_em' => now(), 'retirado_por' => auth()->id(), 'retirado_por_nome' => $nome]);
+            $this->mudar($pedido, 'retirado', $nome ? "Retirado por {$nome}." : null, auth()->id());
+        });
+    }
+
     /** Cancelamento pelo admin de pedido não pago (RF-PED-05) ou de reserva de encomenda antes do pagamento. */
     public function cancelar(Pedido $pedido, string $motivo): void
     {
@@ -187,6 +218,20 @@ class StatusDoPedido
         }
 
         return true;
+    }
+
+    /** Passo da produção feito pelo admin; devolve false se o pedido não estava no status esperado. */
+    private function avancar(Pedido $pedido, string $de, string $para): bool
+    {
+        return DB::transaction(function () use ($pedido, $de, $para) {
+            $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+            if ($pedido->tipo !== 'encomenda' || $pedido->status !== $de) {
+                return false;
+            }
+            $this->mudar($pedido, $para, null, auth()->id());
+
+            return true;
+        });
     }
 
     private function transicao(Pedido $pedido, array $de, string $para, ?string $observacao, ?int $usuarioId = null): void

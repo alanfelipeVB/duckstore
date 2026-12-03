@@ -23,7 +23,7 @@ class Modelos
     /** ligado = já sai automaticamente; os outros dependem de telas do M11/M12. */
     public const TIPOS = [
         'pagamento_confirmado' => ['rf' => 'RF-NOT-01', 'rotulo' => 'Pagamento confirmado (pronta entrega)', 'ligado' => true],
-        'retirada_registrada' => ['rf' => 'RF-NOT-02', 'rotulo' => 'Retirada registrada', 'ligado' => false],
+        'retirada_registrada' => ['rf' => 'RF-NOT-02', 'rotulo' => 'Retirada registrada', 'ligado' => true],
         'reserva_confirmada' => ['rf' => 'RF-NOT-03', 'rotulo' => 'Reserva confirmada', 'ligado' => true],
         'link_pagamento' => ['rf' => 'RF-NOT-04', 'rotulo' => 'Link de pagamento (Data X)', 'ligado' => true],
         'lembrete_dois_dias' => ['rf' => 'RF-NOT-05', 'rotulo' => 'Lembrete: 2 dias antes', 'ligado' => true],
@@ -31,8 +31,8 @@ class Modelos
         'prazo_prorrogado' => ['rf' => 'RF-NOT-07', 'rotulo' => 'Prazo prorrogado', 'ligado' => true],
         'pagamento_confirmado_encomenda' => ['rf' => 'RF-NOT-08', 'rotulo' => 'Pagamento confirmado (encomenda)', 'ligado' => true],
         'reserva_nao_paga' => ['rf' => 'RF-NOT-09', 'rotulo' => 'Reserva não paga', 'ligado' => true],
-        'em_producao' => ['rf' => 'RF-NOT-10', 'rotulo' => 'Em produção', 'ligado' => false],
-        'pronto_retirada' => ['rf' => 'RF-NOT-11', 'rotulo' => 'Pronto para retirada', 'ligado' => false],
+        'em_producao' => ['rf' => 'RF-NOT-10', 'rotulo' => 'Em produção', 'ligado' => true],
+        'pronto_retirada' => ['rf' => 'RF-NOT-11', 'rotulo' => 'Pronto para retirada', 'ligado' => true],
         'campanha_cancelada' => ['rf' => 'RF-NOT-12', 'rotulo' => 'Campanha cancelada', 'ligado' => false],
         'estorno' => ['rf' => 'RF-NOT-13', 'rotulo' => 'Estorno de pagamento', 'ligado' => true],
         'troca_registrada' => ['rf' => 'RF-NOT-14', 'rotulo' => 'Troca registrada', 'ligado' => false],
@@ -133,7 +133,8 @@ class Modelos
             'estorno' => ['reservas' => $this->reservas($cobranca, ['estornado']), 'valor' => $this->valorDoPagamento($extra)],
             'alerta_admin' => $this->alerta($pedido, $extra),
             'retirada_registrada' => [
-                'retirado_em' => $this->quando($pedido?->retirado_em ?? (isset($extra['retirado_em']) ? Carbon::parse($extra['retirado_em']) : now())),
+                'retirado_em' => $this->quando($pedido?->retirado_em ?? now()),
+                'retirado_por' => $pedido?->retirado_por_nome,
                 'prazo_troca' => (int) $this->configuracoes->get('troca_prazo_dias'),
                 'encomenda' => $pedido?->tipo === 'encomenda',
             ],
@@ -295,6 +296,7 @@ class Modelos
             'parcelas_maximo' => (int) $this->configuracoes->get('parcelas_maximo'),
             'valor' => 'R$ 179,82',
             'retirado_em' => $this->quando(now()),
+            'retirado_por' => null,
             'prazo_troca' => (int) $this->configuracoes->get('troca_prazo_dias'),
             'encomenda' => in_array($tipo, ['pagamento_manual'], true),
             'motivo' => 'o fornecedor não conseguiu entregar no prazo',
