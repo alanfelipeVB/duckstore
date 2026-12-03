@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Modulos\Conteudo\Configuracoes;
 use App\Modulos\Pagamentos\ConfiguracaoPagamento;
+use App\Modulos\Pagamentos\WebhookMercadoPago;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,12 +24,14 @@ class ConfiguracaoPagamentoController extends Controller
         private readonly ConfiguracaoPagamento $pagamento,
     ) {}
 
-    public function edit(): View
+    public function edit(WebhookMercadoPago $webhook): View
     {
         return view('admin.pagamentos.edit', [
             'pagamento' => $this->pagamento,
             'configuracoes' => $this->configuracoes,
             'ambientes' => $this->ambientesPermitidos(),
+            'ultimoEvento' => $webhook->ultimoEvento(),
+            'ultimaRecusa' => $webhook->ultimaRecusa(),
             'tokens' => [
                 'mp_teste_access_token' => $this->configuracoes->temSegredo('mp_teste_access_token'),
                 'mp_producao_access_token' => $this->configuracoes->temSegredo('mp_producao_access_token'),

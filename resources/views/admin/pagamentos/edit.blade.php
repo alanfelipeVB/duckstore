@@ -68,7 +68,20 @@
             <input readonly value="{{ url('/webhooks/mercado-pago') }}" class="campo font-mono text-xs" aria-label="URL do webhook">
             <x-campo nome="mp_webhook_segredo" rotulo="Assinatura secreta do webhook" tipo="password" maxlength="200" autocomplete="new-password"
                      :placeholder="$tokens['mp_webhook_segredo'] ? '•••••••• (cadastrada)' : 'não cadastrada'"
-                     ajuda="O recebimento dos avisos entra na próxima parte (M8b). Até lá, a página de pagamento consulta o Mercado Pago." />
+                     ajuda="Sem ela, os avisos são recusados; a loja confere os pagamentos pendentes no Mercado Pago a cada 5 minutos." />
+
+            {{-- Situação dos avisos (RF-CFG-04) --}}
+            <div class="rounded-lg bg-zinc-50 p-3 text-sm" role="status">
+                @if ($ultimoEvento)
+                    <p>Último aviso recebido: <strong>{{ $ultimoEvento->created_at->format('d/m/Y H:i') }}</strong>
+                        — {{ $ultimoEvento->erro ? 'com erro: '.$ultimoEvento->erro : ($ultimoEvento->resultado ?? 'processado') }}</p>
+                @else
+                    <p class="text-zinc-600">Nenhum aviso recebido até agora.</p>
+                @endif
+                @if ($ultimaRecusa && (! $ultimoEvento || $ultimoEvento->created_at->lt($ultimaRecusa['em'])))
+                    <p class="mt-1 text-red-800">Último aviso recusado em {{ \Illuminate\Support\Carbon::parse($ultimaRecusa['em'])->format('d/m/Y H:i') }}: {{ $ultimaRecusa['motivo'] }}</p>
+                @endif
+            </div>
         </section>
 
         <section class="cartao p-6">

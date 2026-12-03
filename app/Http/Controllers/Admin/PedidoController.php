@@ -4,7 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
+use App\Models\Pagamento;
 use App\Models\Pedido;
+use App\Modulos\Pagamentos\ConfiguracaoPagamento;
+use App\Modulos\Pagamentos\Gateways\Simulador;
+use App\Modulos\Pagamentos\Pagamentos;
 use App\Modulos\Pedidos\StatusDoPedido;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,11 +45,54 @@ class PedidoController extends Controller
         return view('admin.pedidos.index', ['pedidos' => $pedidos, 'filtros' => $filtros]);
     }
 
-    public function show(Pedido $pedido): View
+    public function show(Pedido $pedido, ConfiguracaoPagamento $configuracao): View
     {
         $pedido->load(['itensPrincipais.pecas', 'cupom', 'historico.usuario', 'cobranca.pagamentos' => fn ($q) => $q->latest('id')]);
 
-        return view('admin.pedidos.show', ['pedido' => $pedido]);
+        return view('admin.pedidos.show', [
+            'pedido' => $pedido,
+            'simulavel' => $configuracao->simuladorPermitido() ? $this->pagamentoSimulavel($pedido) : null,
+        ]);
+    }
+
+    /** O admin tratou o alerta (pago sem estoque, estorno, contestação, duplicidade) e registra o que fez. */
+    public function resolver(Request $request, Pedido $pedido, StatusDoPedido $status): RedirectResponse
+    {
+        $nota = $request->validate(['nota' => ['required', 'string', 'min:3', 'max:180']], [], ['nota' => 'o que foi feito'])['nota'];
+
+        try {
+            DB::transaction(function () use ($pedido, $status, $nota) {
+                $status->resolverAtencao($pedido, $nota);
+                Auditoria::registrar('pedido_atencao_resolvida', $pedido, depois: ['nota' => $nota]);
+            });
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['nota' => $e->getMessage()]);
+        }
+
+        return redirect()->route('admin.pedidos.show', $pedido)->with('sucesso', "Alerta do pedido {$pedido->codigo} resolvido.");
+    }
+
+    /** Só no computador de desenvolvimento: simula o que o Mercado Pago avisaria depois do pagamento. */
+    public function simular(Request $request, Pedido $pedido, ConfiguracaoPagamento $configuracao, Simulador $simulador, Pagamentos $pagamentos): RedirectResponse
+    {
+        abort_unless($configuracao->simuladorPermitido(), 404);
+        $resultado = $request->validate(['resultado' => ['required', 'in:estornado,contestado,aprovado']])['resultado'];
+
+        $pagamento = $this->pagamentoSimulavel($pedido) ?? abort(422, 'Não há pagamento do simulador aprovado ou contestado.');
+        $simulador->definir($pagamento->mp_pagamento_id, $resultado);
+        $pagamentos->sincronizar($pagamento);
+
+        return redirect()->route('admin.pedidos.show', $pedido)->with('sucesso', 'Aviso do simulador aplicado.');
+    }
+
+    private function pagamentoSimulavel(Pedido $pedido): ?Pagamento
+    {
+        return Pagamento::query()
+            ->where('cobranca_id', $pedido->cobranca_id)
+            ->where('origem', 'simulador')
+            ->whereIn('status', ['aprovado', 'contestado'])
+            ->latest('id')
+            ->first();
     }
 
     public function cancelar(Request $request, Pedido $pedido, StatusDoPedido $status): RedirectResponse

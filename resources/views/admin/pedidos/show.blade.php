@@ -14,6 +14,7 @@
     @if ($pedido->precisa_atencao)
         <p class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900" role="alert">
             Este pedido precisa de atenção: veja o histórico abaixo e resolva com o cliente.
+            Depois, registre o que foi feito em “Resolver alerta”, no fim da página.
         </p>
     @endif
 
@@ -54,7 +55,7 @@
             <ol class="space-y-2">
                 @foreach ($pedido->historico as $linha)
                     <li>
-                        <span class="font-medium">{{ Pedido::STATUS[$linha->para] ?? $linha->para }}</span>
+                        <span class="font-medium">{{ $linha->de === $linha->para ? 'Ocorrência' : (Pedido::STATUS[$linha->para] ?? $linha->para) }}</span>
                         <span class="block text-xs text-zinc-500">{{ $linha->created_at->format('d/m/Y H:i') }} · {{ $linha->usuario?->nome ?? 'cliente / sistema' }}</span>
                         @if ($linha->observacao) <span class="block text-xs text-zinc-700">{{ $linha->observacao }}</span> @endif
                     </li>
@@ -71,6 +72,32 @@
             <h2 class="font-semibold">Cancelar pedido não pago</h2>
             <x-campo nome="motivo" rotulo="Motivo" maxlength="200" required />
             <button type="submit" class="btn btn-perigo">Cancelar pedido</button>
+        </form>
+    @endif
+
+    @if ($pedido->precisa_atencao)
+        <form method="POST" action="{{ route('admin.pedidos.resolver', $pedido) }}" class="cartao mt-4 max-w-xl space-y-3 p-5">
+            @csrf
+            @method('PATCH')
+            <h2 class="font-semibold">Resolver alerta</h2>
+            <p class="text-sm text-zinc-600">Ex.: “Estornei pelo app do Mercado Pago”, “Cliente aceitou receber depois”. Fica no histórico.</p>
+            <x-campo nome="nota" rotulo="O que foi feito" maxlength="180" required />
+            <button type="submit" class="btn btn-primario">Marcar como resolvido</button>
+        </form>
+    @endif
+
+    @if ($simulavel)
+        <form method="POST" action="{{ route('admin.pedidos.simular', $pedido) }}" class="mt-4 max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm">
+            @csrf
+            <p class="font-semibold text-amber-900">Simulador (só no computador de desenvolvimento)</p>
+            <p class="mt-1 text-amber-900">Simula um aviso do Mercado Pago sobre o pagamento {{ $simulavel->mp_pagamento_id }}.</p>
+            <div class="mt-2 flex flex-wrap gap-2">
+                <button name="resultado" value="estornado" class="btn btn-secundario">Simular estorno</button>
+                <button name="resultado" value="contestado" class="btn btn-secundario">Simular contestação aberta</button>
+                @if ($simulavel->status === 'contestado')
+                    <button name="resultado" value="aprovado" class="btn btn-secundario">Simular contestação ganha</button>
+                @endif
+            </div>
         </form>
     @endif
 </x-layouts.admin>

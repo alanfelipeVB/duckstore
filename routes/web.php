@@ -22,6 +22,7 @@ use App\Http\Controllers\Admin\VariacaoController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\LojaController as LojaPublicaController;
 use App\Http\Controllers\PagamentoController;
+use App\Http\Controllers\WebhookMercadoPagoController;
 use App\Models\Pagina;
 use Illuminate\Support\Facades\Route;
 
@@ -52,6 +53,9 @@ Route::name('loja.')->group(function () {
         Route::post('simular', 'simular')->middleware('throttle:30,1')->name('.simular');
     });
 });
+
+// Avisos do Mercado Pago (sem CSRF: ver bootstrap/app.php).
+Route::post('webhooks/mercado-pago', WebhookMercadoPagoController::class)->middleware('throttle:120,1')->name('webhooks.mercado-pago');
 
 /*
 | Painel administrativo
@@ -128,6 +132,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('pedidos', [PedidoController::class, 'index'])->name('pedidos.index');
         Route::get('pedidos/{pedido}', [PedidoController::class, 'show'])->name('pedidos.show');
         Route::patch('pedidos/{pedido}/cancelar', [PedidoController::class, 'cancelar'])->name('pedidos.cancelar');
+        Route::patch('pedidos/{pedido}/resolver', [PedidoController::class, 'resolver'])->name('pedidos.resolver');
+        Route::post('pedidos/{pedido}/simular', [PedidoController::class, 'simular'])->name('pedidos.simular');
         Route::get('pagamentos', [ConfiguracaoPagamentoController::class, 'edit'])->name('pagamentos.edit');
         Route::put('pagamentos', [ConfiguracaoPagamentoController::class, 'update'])->name('pagamentos.update');
         Route::resource('cupons', CupomController::class)->parameters(['cupons' => 'cupom'])->except('show');
