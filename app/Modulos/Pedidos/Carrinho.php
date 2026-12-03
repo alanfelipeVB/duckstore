@@ -1,0 +1,202 @@
+<?php
+
+namespace App\Modulos\Pedidos;
+
+use App\Models\ItemKit;
+use App\Models\Produto;
+use App\Models\Variacao;
+use App\Modulos\Catalogo\Vitrine;
+use App\Modulos\Estoque\Estoque;
+use App\Support\Imagens;
+use Illuminate\Support\Collection;
+
+/**
+ * Confere o carrinho guardado no aparelho do cliente: o navegador só guarda ids e quantidades;
+ * nome, preço e disponibilidade vêm sempre daqui (o cliente nunca define preço).
+ *
+ * O checkout (M8) usa a mesma conferência antes de criar o pedido.
+ */
+class Carrinho
+{
+    public const MAX_ITENS = 30;
+
+    public const MAX_QUANTIDADE = 10;
+
+    public function __construct(private readonly Vitrine $vitrine, private readonly Estoque $estoque) {}
+
+    /**
+     * @param  list<array{produto_id?: mixed, variacao_id?: mixed, pecas?: mixed, quantidade?: mixed}>  $itens
+     * @return array{tipo: ?string, itens: list<array<string, mixed>>, total: int, pode_finalizar: bool, aviso: ?string}
+     */
+    public function conferir(array $itens): array
+    {
+        $itens = array_slice(array_values($itens), 0, self::MAX_ITENS);
+        $produtos = $this->vitrine->consulta()
+            ->whereKey(collect($itens)->pluck('produto_id')->filter(fn ($id) => is_numeric($id))->all())
+            ->get()->keyBy('id');
+
+        $linhas = [];
+        $demanda = []; // variacao_id => peças pedidas no carrinho todo
+
+        foreach ($itens as $i => $item) {
+            $linhas[$i] = $this->linha($item, $produtos);
+
+            foreach ($linhas[$i]['_variacoes'] ?? [] as $variacaoId => $quantidade) {
+                $demanda[$variacaoId] = ($demanda[$variacaoId] ?? 0) + $quantidade;
+            }
+        }
+
+        $this->conferirEstoque($linhas, $demanda);
+
+        $tipos = collect($linhas)->pluck('tipo')->filter()->unique();
+        $aviso = $tipos->count() > 1
+            ? 'Pronta entrega e encomenda não podem ir no mesmo carrinho. Remova os itens de um dos tipos.'
+            : null;
+
+        $linhas = array_map(function (array $linha) {
+            unset($linha['_variacoes']);
+
+            return $linha;
+        }, $linhas);
+
+        $validas = array_filter($linhas, fn ($l) => $l['ok']);
+
+        return [
+            'tipo' => $tipos->count() === 1 ? $tipos->first() : null,
+            'itens' => array_values($linhas),
+            'total' => array_sum(array_column($validas, 'subtotal')),
+            'pode_finalizar' => $validas !== [] && count($validas) === count($linhas) && $aviso === null,
+            'aviso' => $aviso,
+        ];
+    }
+
+    /** @param Collection<int, Produto> $produtos */
+    private function linha(array $item, Collection $produtos): array
+    {
+        $quantidade = filter_var($item['quantidade'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => self::MAX_QUANTIDADE]]);
+        $produto = $produtos->get((int) ($item['produto_id'] ?? 0));
+
+        if (! $produto || ! $this->vitrine->visivel($produto)) {
+            return $this->erro('Este produto não está mais à venda.');
+        }
+
+        $base = [
+            'produto_id' => $produto->id,
+            'tipo' => $produto->tipo,
+            'nome' => $produto->nome,
+            'url' => route('loja.produto', $produto->slug),
+            'foto' => Imagens::url($this->vitrine->capa($produto)?->caminho_miniatura),
+            'quantidade' => $quantidade ?: 1,
+        ];
+
+        if ($quantidade === false) {
+            return $this->erro('Quantidade inválida (de 1 a '.self::MAX_QUANTIDADE.').', $base);
+        }
+
+        if ($produto->ehEncomenda()) {
+            return $this->erro('As reservas deste produto ainda não abriram.', $base);
+        }
+
+        return $produto->eh_kit ? $this->linhaDeKit($produto, $item, $base) : $this->linhaSimples($produto, $item, $base);
+    }
+
+    private function linhaSimples(Produto $produto, array $item, array $base): array
+    {
+        $variacao = $produto->variacoes->firstWhere('id', (int) ($item['variacao_id'] ?? 0));
+
+        if (! $variacao) {
+            return $this->erro('Esta opção não está mais disponível. Escolha outra na página do produto.', $base);
+        }
+
+        $preco = $variacao->preco_centavos ?? $produto->preco_centavos;
+        $fotoDaCor = $variacao->cor !== '' ? $produto->imagens->firstWhere('cor', $variacao->cor) : null;
+
+        return [
+            ...$base,
+            'ok' => true,
+            'erro' => null,
+            'detalhe' => $variacao->descricao() === 'Único' ? null : $variacao->descricao(),
+            'foto' => $fotoDaCor ? Imagens::url($fotoDaCor->caminho_miniatura) : $base['foto'],
+            'preco_unitario' => $preco,
+            'subtotal' => $preco * $base['quantidade'],
+            '_variacoes' => [$variacao->id => $base['quantidade']],
+        ];
+    }
+
+    /** Peças do kit: uma variação escolhida por unidade de cada peça, na ordem cadastrada. */
+    private function linhaDeKit(Produto $kit, array $item, array $base): array
+    {
+        $esperadas = $kit->itensKit->flatMap(fn (ItemKit $i) => array_fill(0, $i->quantidade, $i->componente))->values();
+        $escolhidas = array_values(is_array($item['pecas'] ?? null) ? $item['pecas'] : []);
+
+        if (count($escolhidas) !== $esperadas->count()) {
+            return $this->erro('As peças deste kit mudaram. Escolha as opções de novo na página do kit.', $base);
+        }
+
+        $detalhes = [];
+        $variacoes = [];
+        foreach ($esperadas as $i => $componente) {
+            /** @var ?Variacao $variacao */
+            $variacao = $componente->variacoes->firstWhere('id', (int) $escolhidas[$i]);
+            if (! $variacao) {
+                return $this->erro("A opção escolhida para {$componente->nome} não está mais disponível.", $base);
+            }
+            $detalhes[] = $componente->nome.($variacao->descricao() === 'Único' ? '' : ' ('.$variacao->descricao().')');
+            $variacoes[$variacao->id] = ($variacoes[$variacao->id] ?? 0) + $base['quantidade'];
+        }
+
+        return [
+            ...$base,
+            'ok' => true,
+            'erro' => null,
+            'detalhe' => implode(' + ', $detalhes),
+            'preco_unitario' => $kit->preco_centavos,
+            'subtotal' => $kit->preco_centavos * $base['quantidade'],
+            '_variacoes' => $variacoes,
+        ];
+    }
+
+    /**
+     * A mesma variação pode estar em várias linhas (sozinha e dentro de kits): soma tudo antes de comparar.
+     *
+     * @param  array<int, array<string, mixed>>  $linhas
+     * @param  array<int, int>  $demanda
+     */
+    private function conferirEstoque(array &$linhas, array $demanda): void
+    {
+        if ($demanda === []) {
+            return;
+        }
+
+        $faltando = Variacao::query()->whereKey(array_keys($demanda))->get()
+            ->filter(fn (Variacao $v) => $this->estoque->disponivel($v) < $demanda[$v->id])
+            ->mapWithKeys(fn (Variacao $v) => [$v->id => $this->estoque->disponivel($v)]);
+
+        foreach ($linhas as &$linha) {
+            if (! $linha['ok']) {
+                continue;
+            }
+            $problema = array_intersect_key($linha['_variacoes'], $faltando->all());
+            if ($problema !== []) {
+                $esgotada = collect($problema)->keys()->contains(fn ($id) => $faltando[$id] === 0);
+                $linha['ok'] = false;
+                $linha['erro'] = $esgotada
+                    ? 'Esgotou. Remova do carrinho ou escolha outra opção.'
+                    : 'Não temos essa quantidade. Diminua a quantidade.';
+            }
+        }
+    }
+
+    private function erro(string $mensagem, array $base = []): array
+    {
+        return [
+            'produto_id' => null, 'tipo' => null, 'nome' => 'Produto indisponível', 'url' => null, 'foto' => null, 'quantidade' => 1,
+            ...$base,
+            'ok' => false,
+            'erro' => $mensagem,
+            'detalhe' => null,
+            'preco_unitario' => 0,
+            'subtotal' => 0,
+        ];
+    }
+}
