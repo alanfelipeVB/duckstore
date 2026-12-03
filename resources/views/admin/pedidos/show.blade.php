@@ -71,6 +71,28 @@
         </section>
     </div>
 
+    {{-- Operação (M11): produção individual e retirada --}}
+    @if ($pedido->status === 'retirado')
+        <p class="cartao mt-4 max-w-xl p-5 text-sm">Retirado em <strong>{{ $pedido->retirado_em?->format('d/m/Y H:i') }}</strong>{{ $pedido->entreguePor ? ', entregue por '.$pedido->entreguePor->nome : '' }}{{ $pedido->retirado_por_nome ? '. Levou: '.$pedido->retirado_por_nome : '' }}.</p>
+    @elseif ($pedido->status === ($pedido->tipo === 'encomenda' ? 'pronto_retirada' : 'pago'))
+        <p class="cartao mt-4 max-w-xl p-5 text-sm">Pronto para retirada. <a href="{{ route('admin.retirada.index', ['busca' => $pedido->codigo]) }}" class="font-semibold text-vinho-700 hover:underline">Registrar a retirada →</a></p>
+    @endif
+    @if ($pedido->tipo === 'encomenda' && in_array($pedido->status, ['pago', 'em_producao'], true))
+        <form method="POST" action="{{ route('admin.pedidos.avancar', $pedido) }}" class="cartao mt-4 max-w-xl space-y-3 p-5"
+              onsubmit="return confirm('Mudar o status deste pedido? O cliente recebe e-mail.')">
+            @csrf
+            @method('PATCH')
+            <h2 class="font-semibold">Produção</h2>
+            <p class="text-sm text-zinc-600">Ajuste individual; em lote, use a lista de produção da campanha.</p>
+            @error('acao') <p class="text-sm text-red-700" role="alert">{{ $message }}</p> @enderror
+            @if ($pedido->status === 'pago')
+                <button name="acao" value="em_producao" class="btn btn-primario">Marcar “Em produção”</button>
+            @else
+                <button name="acao" value="pronto_retirada" class="btn btn-primario">Marcar “Pronto para retirada”</button>
+            @endif
+        </form>
+    @endif
+
     @if ($pedido->tipo === 'encomenda' && in_array($pedido->status, Pedido::CANCELAVEIS_ENCOMENDA, true))
         <form method="POST" action="{{ route('admin.pedidos.cancelar', $pedido) }}" class="cartao mt-4 max-w-xl space-y-3 p-5"
               onsubmit="return confirm('Cancelar a reserva {{ $pedido->codigo }}? Ela não volta, nem se a Data Y for prorrogada.')">

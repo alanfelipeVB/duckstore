@@ -17,7 +17,9 @@ use App\Http\Controllers\Admin\MinhaContaController;
 use App\Http\Controllers\Admin\PaginaController;
 use App\Http\Controllers\Admin\ParcelamentoController;
 use App\Http\Controllers\Admin\PedidoController;
+use App\Http\Controllers\Admin\ProducaoController;
 use App\Http\Controllers\Admin\ProdutoController;
+use App\Http\Controllers\Admin\RetiradaController;
 use App\Http\Controllers\Admin\SenhaController;
 use App\Http\Controllers\Admin\TabelaMedidasController;
 use App\Http\Controllers\Admin\VariacaoController;
@@ -148,6 +150,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::patch('campanhas/{campanha}/publicar', [CampanhaController::class, 'publicar'])->name('campanhas.publicar');
         Route::patch('campanhas/{campanha}/despublicar', [CampanhaController::class, 'despublicar'])->name('campanhas.despublicar');
         Route::patch('campanhas/{campanha}/prorrogar', [CampanhaController::class, 'prorrogar'])->name('campanhas.prorrogar');
+        Route::get('campanhas/{campanha}/producao', [ProducaoController::class, 'show'])->name('campanhas.producao');
+        Route::get('campanhas/{campanha}/producao/exportar', [ProducaoController::class, 'exportar'])->name('campanhas.producao.exportar');
+        Route::patch('campanhas/{campanha}/producao', [ProducaoController::class, 'status'])->name('campanhas.producao.status');
+        Route::get('retirada', [RetiradaController::class, 'index'])->name('retirada.index');
+        Route::patch('pedidos/{pedido}/retirar', [RetiradaController::class, 'retirar'])->name('pedidos.retirar');
+        Route::patch('pedidos/{pedido}/avancar', [PedidoController::class, 'avancar'])->name('pedidos.avancar');
         Route::get('parcelamento', [ParcelamentoController::class, 'edit'])->name('parcelamento.edit');
         Route::put('parcelamento', [ParcelamentoController::class, 'update'])->name('parcelamento.update');
 

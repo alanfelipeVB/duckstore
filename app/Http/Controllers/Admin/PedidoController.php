@@ -10,6 +10,7 @@ use App\Models\Pedido;
 use App\Modulos\Pagamentos\ConfiguracaoPagamento;
 use App\Modulos\Pagamentos\Gateways\Simulador;
 use App\Modulos\Pagamentos\Pagamentos;
+use App\Modulos\Pedidos\Entregas;
 use App\Modulos\Pedidos\Reservas;
 use App\Modulos\Pedidos\StatusDoPedido;
 use Illuminate\Http\RedirectResponse;
@@ -49,7 +50,7 @@ class PedidoController extends Controller
 
     public function show(Pedido $pedido, ConfiguracaoPagamento $configuracao): View
     {
-        $pedido->load(['itensPrincipais.pecas', 'cupom', 'historico.usuario', 'cobranca.pagamentos' => fn ($q) => $q->latest('id')]);
+        $pedido->load(['itensPrincipais.pecas', 'cupom', 'historico.usuario', 'entreguePor', 'cobranca.pagamentos' => fn ($q) => $q->latest('id')]);
 
         return view('admin.pedidos.show', [
             'pedido' => $pedido,
@@ -100,6 +101,24 @@ class PedidoController extends Controller
             ->whereIn('status', ['aprovado', 'contestado'])
             ->latest('id')
             ->first();
+    }
+
+    /** Ajuste individual da produção (RN-33): uma encomenda paga por vez. */
+    public function avancar(Request $request, Pedido $pedido, Entregas $entregas): RedirectResponse
+    {
+        $acao = $request->validate(['acao' => ['required', Rule::in(['em_producao', 'pronto_retirada'])]])['acao'];
+        abort_unless($pedido->campanha !== null, 404);
+
+        try {
+            $mudou = $entregas->avancar($pedido->campanha, $acao, [$pedido->id]);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['acao' => $e->getMessage()]);
+        }
+        if ($mudou === 0) {
+            throw ValidationException::withMessages(['acao' => 'Este pedido não está no status certo para essa mudança.']);
+        }
+
+        return back()->with('sucesso', "Pedido {$pedido->codigo}: ".Pedido::STATUS[$acao].'. O cliente recebe e-mail.');
     }
 
     public function cancelar(Request $request, Pedido $pedido, StatusDoPedido $status, Reservas $reservas): RedirectResponse
