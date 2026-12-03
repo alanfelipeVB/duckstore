@@ -167,7 +167,16 @@ export function paginaPagamento(config) {
                 return;
             }
             const s = Math.floor(ms / 1000);
-            this.restante = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;
+            // Encomenda: o prazo (Data Y) pode estar a dias daqui.
+            const dias = Math.floor(s / 86400);
+            const horas = Math.floor((s % 86400) / 3600);
+            if (dias > 0) {
+                this.restante = `${dias} dia${dias > 1 ? 's' : ''}` + (horas ? ` e ${horas} h` : '');
+            } else if (horas > 0) {
+                this.restante = `${horas} h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')} min`;
+            } else {
+                this.restante = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`;
+            }
         },
 
         /** Pago ou encerrado: recarrega para mostrar a confirmação (ou o aviso de prazo). */

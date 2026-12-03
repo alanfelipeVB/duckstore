@@ -33,12 +33,15 @@ class PagamentoController extends Controller
     {
         $cobranca->load(['pedidos.itensPrincipais.pecas', 'pedidos.cupom']);
 
-        // Encomenda: o link fixo mostra as reservas do cliente na campanha; o pagamento abre na Data X (M9b).
+        // Encomenda: o link fixo mostra as reservas do cliente na campanha; o pagamento abre na Data X.
         if ($cobranca->tipo === 'encomenda') {
             return view('loja.reservas', [
                 'cobranca' => $cobranca,
                 'campanha' => $cobranca->campanha,
                 'reservas' => $cobranca->pedidos->sortBy('id')->values(),
+                'situacao' => $this->situacaoDe($cobranca),
+                'opcoes' => $cobranca->aberta() ? $juros->opcoes($cobranca->valor_centavos) : [],
+                'configuracao' => $this->configuracao,
             ]);
         }
 
@@ -131,7 +134,10 @@ class PagamentoController extends Controller
 
     private function pixPendente(Cobranca $cobranca): ?Pagamento
     {
-        return $cobranca->pagamentos()->where('metodo', 'pix')->where('status', 'pendente')->latest('id')->first();
+        // PIX de encomenda vencido (30 min) deixa de valer: o cliente gera outro até a Data Y.
+        return $cobranca->pagamentos()->where('metodo', 'pix')->where('status', 'pendente')
+            ->where(fn ($q) => $q->whereNull('pix_expira_em')->orWhere('pix_expira_em', '>', now()))
+            ->latest('id')->first();
     }
 
     /** @return array<string, mixed> */
@@ -143,13 +149,15 @@ class PagamentoController extends Controller
             'status' => match (true) {
                 $cobranca->status === 'paga' => 'paga',
                 $cobranca->aberta() => 'aberta',
+                $cobranca->tipo === 'encomenda' && $cobranca->status === 'pendente' && $cobranca->campanha?->status === 'aberta' => 'reservada',
                 default => 'encerrada',
             },
-            'expira_em' => $cobranca->expira_em?->toIso8601String(),
+            'expira_em' => $cobranca->prazo()?->toIso8601String(),
             'pix' => $pix && $pix->pix_copia_cola ? [
                 'copia_cola' => $pix->pix_copia_cola,
                 'qr' => $pix->pix_qr_base64,
                 'simulador' => $pix->origem === 'simulador',
+                'valido_ate' => $cobranca->tipo === 'encomenda' ? $pix->pix_expira_em?->format('H\hi') : null,
             ] : null,
         ];
     }

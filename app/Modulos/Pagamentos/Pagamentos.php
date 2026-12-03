@@ -6,6 +6,7 @@ use App\Models\Cobranca;
 use App\Models\Pagamento;
 use App\Modulos\Pedidos\StatusDoPedido;
 use App\Modulos\Precificacao\Juros;
+use App\Support\Dinheiro;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -20,6 +21,9 @@ class Pagamentos
         private readonly Juros $juros,
         private readonly StatusDoPedido $status,
     ) {}
+
+    /** Validade de um PIX de encomenda: gerado sob demanda, vale 30 min, sem passar da Data Y (RN-56). */
+    public const MINUTOS_PIX_ENCOMENDA = 30;
 
     /** PIX válido pelo prazo da cobrança (RN-56). Reaproveita o PIX pendente que ainda vale. */
     public function gerarPix(Cobranca $cobranca): Pagamento
@@ -47,7 +51,9 @@ class Pagamentos
             'valor_base_centavos' => $cobranca->valor_centavos,
             'juros_centavos' => 0,
             'valor_bruto_centavos' => $cobranca->valor_centavos,
-            'pix_expira_em' => $cobranca->expira_em,
+            'pix_expira_em' => $cobranca->tipo === 'encomenda'
+                ? now()->addMinutes(self::MINUTOS_PIX_ENCOMENDA)->min($cobranca->prazo())
+                : $cobranca->expira_em,
         ]);
 
         try {
@@ -172,6 +178,11 @@ class Pagamentos
 
             $cobranca->forceFill(['status' => 'paga', 'paga_em' => now()])->save();
 
+            // Encomenda: o admin cancelou uma reserva depois de o cliente gerar o PIX com o valor antigo.
+            if ($pagamento->valor_base_centavos !== $cobranca->valor_centavos) {
+                $this->anotarPedidos($pagamento, 'Valor pago ('.Dinheiro::formatar($pagamento->valor_base_centavos).') diferente do valor atual da cobrança ('.Dinheiro::formatar($cobranca->valor_centavos).'): conferir com o cliente.');
+            }
+
             foreach ($cobranca->pedidos as $pedido) {
                 $this->status->pagar($pedido);
             }
@@ -217,9 +228,11 @@ class Pagamentos
     private function exigirAberta(Cobranca $cobranca): void
     {
         if (! $cobranca->aberta()) {
-            throw new InvalidArgumentException($cobranca->status === 'paga'
-                ? 'Este pedido já está pago.'
-                : 'O prazo para pagar este pedido terminou.');
+            throw new InvalidArgumentException(match (true) {
+                $cobranca->status === 'paga' => 'Este pedido já está pago.',
+                $cobranca->tipo === 'encomenda' && $cobranca->campanha?->status === 'aberta' => 'O pagamento abre quando as reservas fecharem (Data X).',
+                default => 'O prazo para pagar este pedido terminou.',
+            });
         }
     }
 }

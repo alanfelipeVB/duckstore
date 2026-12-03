@@ -77,13 +77,31 @@ class Cobranca extends Model
         return $this->hasMany(Pagamento::class);
     }
 
-    /** Ainda dá para pagar: pendente e dentro do prazo. */
+    /**
+     * Ainda dá para pagar: pendente e dentro do prazo.
+     * Encomenda: só entre a Data X (reservas fechadas) e a Data Y da campanha (RN-26/RN-27), com valor a pagar.
+     */
     public function aberta(): bool
     {
-        if ($this->tipo === 'encomenda') {
-            return false; // o pagamento da encomenda abre na Data X (M9b)
+        if ($this->status !== 'pendente') {
+            return false;
         }
 
-        return $this->status === 'pendente' && ($this->expira_em === null || $this->expira_em->isFuture());
+        if ($this->tipo === 'encomenda') {
+            $campanha = $this->campanha;
+
+            return $campanha !== null
+                && $campanha->status === 'em_cobranca'
+                && now()->lt($campanha->data_y)
+                && $this->valor_centavos > 0;
+        }
+
+        return $this->expira_em === null || $this->expira_em->isFuture();
+    }
+
+    /** Até quando dá para pagar: o prazo do pedido (estoque) ou a Data Y da campanha (encomenda). */
+    public function prazo(): ?Carbon
+    {
+        return $this->tipo === 'encomenda' ? $this->campanha?->data_y : $this->expira_em;
     }
 }
