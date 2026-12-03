@@ -8,6 +8,9 @@
                 @elseif ($item->descricao_variacao)
                     <span class="block text-xs text-zinc-500">{{ $item->descricao_variacao }}</span>
                 @endif
+                @foreach ($item->personalizacao ?? [] as $rotulo => $valor)
+                    <span class="block text-xs text-vinho-800">{{ $rotulo }}: <strong>{{ $valor }}</strong></span>
+                @endforeach
             </span>
             <span class="whitespace-nowrap">{{ Dinheiro::formatar($item->total_centavos) }}</span>
         </li>

@@ -32,6 +32,9 @@
                             <div class="min-w-0 flex-1">
                                 <a :href="linha.url ?? '#'" class="font-semibold hover:text-vinho-700" x-text="linha.nome"></a>
                                 <p class="text-sm text-zinc-600" x-show="linha.detalhe" x-text="linha.detalhe"></p>
+                                <template x-for="campo in (linha.personalizacao ?? [])" :key="campo.rotulo">
+                                    <p class="text-xs text-vinho-800"><span x-text="campo.rotulo"></span>: <strong x-text="campo.valor"></strong></p>
+                                </template>
                                 <p class="mt-1 text-sm font-medium text-red-700" x-show="linha.erro" x-text="linha.erro"></p>
                                 <div class="mt-2 flex flex-wrap items-center gap-3">
                                     <div class="flex items-center rounded-lg border border-zinc-300">
@@ -89,10 +92,11 @@
                     <p class="mt-2 text-sm text-amber-800" x-show="resposta.aviso" x-text="resposta.aviso"></p>
                     <p class="mt-2 text-sm text-amber-800" x-show="!resposta.aviso && !resposta.pode_finalizar">Resolva os itens marcados em vermelho para continuar.</p>
                     <a href="{{ route('loja.checkout') }}" class="btn btn-primario mt-4 w-full py-3 text-base"
-                       x-show="resposta.pode_finalizar && resposta.tipo === 'estoque'">Finalizar compra</a>
+                       x-show="resposta.pode_finalizar" x-text="resposta.tipo === 'encomenda' ? 'Continuar para a reserva' : 'Finalizar compra'"></a>
                     <button type="button" disabled class="btn btn-primario mt-4 w-full py-3 text-base opacity-60"
-                            x-show="!(resposta.pode_finalizar && resposta.tipo === 'estoque')">Finalizar compra</button>
-                    <p class="mt-2 text-xs text-zinc-500" x-show="resposta.tipo === 'encomenda'">As reservas de encomenda abrem junto com as campanhas.</p>
+                            x-show="!resposta.pode_finalizar">Finalizar compra</button>
+                    <p class="mt-2 text-xs text-zinc-500" x-show="resposta.campanha"
+                       x-text="resposta.campanha ? 'Encomenda da campanha ' + resposta.campanha.nome + ': você não paga agora. O pagamento abre em ' + new Date(resposta.campanha.data_x).toLocaleDateString('pt-BR') + '.' : ''"></p>
                     <p class="mt-3 text-xs text-zinc-500">Retirada em mãos na atlética. Os preços e a disponibilidade são conferidos de novo ao finalizar.</p>
                     <button type="button" class="mt-4 text-sm font-semibold text-zinc-600 hover:underline"
                             @click="if (confirm('Esvaziar o carrinho?')) $store.carrinho.esvaziar()">Esvaziar carrinho</button>

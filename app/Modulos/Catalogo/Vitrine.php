@@ -17,7 +17,8 @@ use Illuminate\Database\Eloquent\Collection;
  *
  * Visível = produto ativo, não excluído e "montado": com variação ativa (ou, no kit, com peças que tenham).
  * A situação nunca expõe a quantidade em estoque (RF-LOJ-06): só disponível, últimas unidades ou esgotado.
- * Encomendas aparecem como "em breve" até as campanhas existirem (M9).
+ * Encomendas só aparecem com campanha publicada (até a Data Y): "reservar", "em breve" (antes da abertura)
+ * ou "reservas encerradas" (depois da Data X).
  */
 class Vitrine
 {
@@ -29,6 +30,10 @@ class Vitrine
 
     public const EM_BREVE = 'em_breve';
 
+    public const RESERVAR = 'reservar';
+
+    public const ENCERRADA = 'encerrada';
+
     public const ORDENS = ['padrao' => 'Destaques', 'menor' => 'Menor preço', 'maior' => 'Maior preço'];
 
     public function __construct(private readonly Estoque $estoque) {}
@@ -39,6 +44,7 @@ class Vitrine
         return Produto::query()
             ->where('ativo', true)
             ->with([
+                'campanha',
                 'categoria',
                 'tabelaMedidas',
                 'imagens',
@@ -74,19 +80,25 @@ class Vitrine
             return false;
         }
 
+        if ($produto->ehEncomenda() && ! $produto->campanha?->naLoja()) {
+            return false;
+        }
+
         if (! $produto->eh_kit) {
             return $produto->variacoes->isNotEmpty();
         }
 
+        // Kit de encomenda: todas as peças na mesma campanha do kit.
         return $produto->itensKit->isNotEmpty() && $produto->itensKit->every(
             fn (ItemKit $item) => $item->componente && ! $item->componente->trashed() && $item->componente->variacoes->isNotEmpty()
+                && (! $produto->ehEncomenda() || $item->componente->campanha_id === $produto->campanha_id)
         );
     }
 
     public function situacao(Produto $produto): string
     {
         if ($produto->ehEncomenda()) {
-            return self::EM_BREVE;
+            return $this->situacaoDaEncomenda($produto);
         }
 
         if ($produto->eh_kit) {
@@ -109,7 +121,7 @@ class Vitrine
     public function situacaoDaVariacao(Variacao $variacao, Produto $produto): string
     {
         if ($produto->ehEncomenda()) {
-            return self::EM_BREVE;
+            return $this->situacaoDaEncomenda($produto);
         }
 
         $disponivel = $this->estoque->disponivel($variacao);
@@ -118,6 +130,19 @@ class Vitrine
             $disponivel === 0 => self::ESGOTADO,
             $disponivel <= $produto->limite_alerta_estoque => self::ULTIMAS,
             default => self::DISPONIVEL,
+        };
+    }
+
+    /** Encomenda não tem estoque: a situação vem das datas da campanha. */
+    private function situacaoDaEncomenda(Produto $produto): string
+    {
+        $campanha = $produto->campanha;
+
+        return match (true) {
+            $campanha === null => self::EM_BREVE,
+            $campanha->reservasAbertas() => self::RESERVAR,
+            $campanha->reservasAindaNaoAbriram() => self::EM_BREVE,
+            default => self::ENCERRADA,
         };
     }
 
@@ -204,10 +229,22 @@ class Vitrine
         return [
             'id' => $produto->id,
             'tipo' => $produto->tipo,
+            'campanha_id' => $produto->campanha_id,
             'kit' => $produto->eh_kit,
             'nome' => $produto->nome,
             'preco' => $produto->preco_centavos,
             'situacao' => $this->situacao($produto),
+            'acrescimo' => $produto->aceitaPersonalizacao() ? $produto->acrescimo_personalizacao_centavos : 0,
+            'campos' => $produto->aceitaPersonalizacao() ? $produto->camposPersonalizacao->map(fn ($c) => [
+                'id' => $c->id,
+                'rotulo' => $c->rotulo,
+                'tipo' => $c->tipo,
+                'max_caracteres' => $c->max_caracteres,
+                'minimo' => $c->minimo,
+                'maximo' => $c->maximo,
+                'obrigatorio' => $c->obrigatorio,
+                'ajuda' => $c->ajuda,
+            ])->values()->all() : [],
             'opcoes' => $this->opcoes($produto),
             'variacoes' => $this->variacoesParaPagina($produto),
             'imagens' => $produto->imagens->map(fn (ImagemProduto $i) => [

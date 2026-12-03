@@ -14,7 +14,7 @@
             <h1 class="titulo text-5xl sm:text-6xl">{{ $titulo }}</h1>
             <p class="mt-1 max-w-2xl text-white/85">
                 @if ($encomenda)
-                    Feito sob encomenda. As reservas abrem com a campanha: você reserva, recebe o link de pagamento por e-mail e retira quando ficar pronto.
+                    Feito sob encomenda: você reserva na campanha sem pagar nada na hora, paga pelo link da reserva depois que as reservas fecham e retira quando ficar pronto.
                 @else
                     Peças prontas: compre, pague na hora e retire em mãos na atlética.
                 @endif
@@ -82,6 +82,35 @@
                     <a href="{{ route($rota) }}" class="btn btn-primario mt-2">Ver tudo</a>
                 @endif
             </div>
+        @elseif ($encomenda)
+            {{-- Encomendas agrupadas por campanha (RF-LOJ-02) --}}
+            @foreach ($produtos->groupBy('campanha_id') as $daCampanha)
+                @php $campanha = $daCampanha->first()->campanha; @endphp
+                <section id="campanha-{{ $campanha->slug }}" class="mt-6 scroll-mt-20">
+                    <div class="rounded-2xl bg-vinho-50 p-4">
+                        <h2 class="titulo text-3xl text-vinho-900">{{ $campanha->nome }}</h2>
+                        <p class="text-sm text-zinc-700">
+                            @if ($campanha->reservasAbertas())
+                                Reservas abertas até <strong>{{ $campanha->data_x->format('d/m') }} às {{ $campanha->data_x->format('H') }}h{{ $campanha->data_x->format('i') }}</strong>
+                            @elseif ($campanha->reservasAindaNaoAbriram())
+                                Reservas abrem em <strong>{{ $campanha->reservas_abrem_em->format('d/m') }} às {{ $campanha->reservas_abrem_em->format('H') }}h{{ $campanha->reservas_abrem_em->format('i') }}</strong>
+                            @else
+                                Reservas encerradas
+                            @endif
+                            · pagamento até {{ $campanha->data_y->format('d/m') }}
+                            @if ($campanha->previsao_entrega) · previsão de entrega: {{ $campanha->previsao_entrega }} @endif
+                        </p>
+                        @if ($campanha->descricao)
+                            <p class="mt-1 text-sm whitespace-pre-line text-zinc-600">{{ $campanha->descricao }}</p>
+                        @endif
+                    </div>
+                    <div class="mt-4 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+                        @foreach ($daCampanha as $produto)
+                            <x-loja.cartao-produto :produto="$produto" :carregar-ja="$loop->parent->first && $loop->index < 4" />
+                        @endforeach
+                    </div>
+                </section>
+            @endforeach
         @else
             <div class="mt-4 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
                 @foreach ($produtos as $produto)

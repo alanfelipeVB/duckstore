@@ -48,6 +48,46 @@
         </section>
     @endif
 
+    {{-- Destaque da campanha de encomenda (RF-LOJ-01): contagem regressiva até a Data X --}}
+    @if ($campanha && $encomendas->isNotEmpty())
+        @php
+            $alvo = $campanha->reservasAindaNaoAbriram() ? $campanha->reservas_abrem_em : $campanha->data_x;
+            $abertas = $campanha->reservasAbertas();
+        @endphp
+        <section id="encomendas" class="scroll-mt-20 bg-vinho-50">
+            <div class="mx-auto max-w-6xl px-4 py-12">
+                <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+                    <div>
+                        <p class="text-sm font-semibold tracking-wide text-vinho-600 uppercase">Encomenda · {{ $abertas ? 'reservas abertas' : 'em breve' }}</p>
+                        <h2 class="titulo text-4xl text-zinc-900 sm:text-5xl">{{ $campanha->nome }}</h2>
+                        <p class="mt-1 max-w-xl text-sm text-zinc-600">
+                            {{ $abertas ? 'Reserve agora e pague depois: preço e desconto garantidos na reserva.' : 'As reservas abrem em breve. Reserve sem pagar nada na hora.' }}
+                        </p>
+                    </div>
+                    @if ($alvo->isFuture())
+                        <div x-data="contagem(@js($alvo->toIso8601String()))" class="shrink-0 self-start text-center md:self-auto" role="timer"
+                             aria-label="{{ $abertas ? 'Tempo para as reservas fecharem' : 'Tempo para as reservas abrirem' }}">
+                            <p class="text-xs font-semibold text-vinho-700 uppercase">{{ $abertas ? 'Reservas fecham em' : 'Reservas abrem em' }}</p>
+                            <div class="mt-1 flex gap-2">
+                                <template x-for="parte in partes" :key="parte.rotulo">
+                                    <div class="min-w-14 rounded-xl bg-vinho-700 px-2 py-1.5 text-white">
+                                        <p class="titulo text-3xl tabular-nums" x-text="parte.valor"></p>
+                                        <p class="text-[10px] uppercase" x-text="parte.rotulo"></p>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+                <div class="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+                    @foreach ($encomendas as $produto)
+                        <x-loja.cartao-produto :produto="$produto" />
+                    @endforeach
+                </div>
+                <a href="{{ route('loja.encomendas') }}" class="btn btn-primario mt-6">Ver todas as encomendas</a>
+            </div>
+        </section>
+    @endif
     {{-- Pronta entrega --}}
     @if ($prontaEntrega->isNotEmpty())
         <section id="pronta-entrega" class="mx-auto max-w-6xl scroll-mt-20 px-4 py-12">
@@ -88,26 +128,6 @@
         </section>
     @endif
 
-    {{-- Encomendas (as reservas abrem com as campanhas) --}}
-    @if ($encomendas->isNotEmpty())
-        <section id="encomendas" class="scroll-mt-20 bg-vinho-50">
-            <div class="mx-auto max-w-6xl px-4 py-12">
-                <div class="flex items-end justify-between gap-4">
-                    <div>
-                        <p class="text-sm font-semibold tracking-wide text-vinho-600 uppercase">Feito sob encomenda · em breve</p>
-                        <h2 class="titulo text-4xl text-zinc-900 sm:text-5xl">Encomendas</h2>
-                        <p class="mt-1 max-w-xl text-sm text-zinc-600">Quando a campanha abrir, você reserva aqui e paga depois, pelo link que chega no seu e-mail.</p>
-                    </div>
-                    <a href="{{ route('loja.encomendas') }}" class="shrink-0 text-sm font-semibold text-vinho-700 hover:underline">Ver todas →</a>
-                </div>
-                <div class="mt-6 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-                    @foreach ($encomendas as $produto)
-                        <x-loja.cartao-produto :produto="$produto" />
-                    @endforeach
-                </div>
-            </div>
-        </section>
-    @endif
 
     @if ($prontaEntrega->isEmpty() && $kits->isEmpty() && $encomendas->isEmpty())
         <section class="mx-auto flex max-w-xl flex-col items-center px-4 py-16 text-center">

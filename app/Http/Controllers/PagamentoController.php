@@ -33,6 +33,15 @@ class PagamentoController extends Controller
     {
         $cobranca->load(['pedidos.itensPrincipais.pecas', 'pedidos.cupom']);
 
+        // Encomenda: o link fixo mostra as reservas do cliente na campanha; o pagamento abre na Data X (M9b).
+        if ($cobranca->tipo === 'encomenda') {
+            return view('loja.reservas', [
+                'cobranca' => $cobranca,
+                'campanha' => $cobranca->campanha,
+                'reservas' => $cobranca->pedidos->sortBy('id')->values(),
+            ]);
+        }
+
         return view('loja.pagamento', [
             'cobranca' => $cobranca,
             'pedido' => $cobranca->pedidos->first(),

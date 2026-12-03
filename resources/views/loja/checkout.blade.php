@@ -1,10 +1,10 @@
-<x-layouts.vitrine titulo="Finalizar compra">
+<x-layouts.vitrine titulo="Finalizar">
     <div class="mx-auto max-w-5xl px-4 py-8"
          x-data="paginaCheckout(@js(['conferir' => route('loja.carrinho.conferir'), 'finalizar' => route('loja.checkout.finalizar'), 'carrinho' => route('loja.carrinho')]))">
-        <h1 class="titulo text-5xl text-zinc-900">Finalizar compra</h1>
+        <h1 class="titulo text-5xl text-zinc-900" x-text="encomenda ? 'Confirmar reserva' : 'Finalizar compra'">Finalizar compra</h1>
 
         @unless ($disponivel)
-            <div class="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
+            <div x-show="!encomenda" class="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
                 O pagamento online está indisponível no momento. Fale com a atlética para comprar.
             </div>
         @endunless
@@ -48,6 +48,15 @@
                             e a <a href="{{ route('loja.pagina', 'privacidade') }}" target="_blank" class="font-semibold underline">Política de privacidade</a>.</span>
                     </label>
                     <p class="text-sm text-red-700" x-show="erros.aceite_termos" x-text="erros.aceite_termos"></p>
+                    <template x-if="encomenda">
+                        <div>
+                            <label class="flex items-start gap-2 text-sm">
+                                <input type="checkbox" x-model="dados.aceite_sem_reembolso" class="mt-0.5 accent-vinho-700" required>
+                                <span>Estou ciente de que, após o pagamento, não há reembolso nem troca (peça feita sob encomenda).</span>
+                            </label>
+                            <p class="text-sm text-red-700" x-show="erros.aceite_sem_reembolso" x-text="erros.aceite_sem_reembolso"></p>
+                        </div>
+                    </template>
                     <label class="flex items-start gap-2 text-sm">
                         <input type="checkbox" x-model="dados.whatsapp_autorizado" class="mt-0.5 accent-vinho-700">
                         <span>Autorizo a atlética a falar comigo pelo WhatsApp sobre este pedido (opcional).</span>
@@ -61,7 +70,10 @@
                     <template x-for="(item, i) in resumo.itens" :key="i">
                         <li class="flex justify-between gap-3">
                             <span><span x-text="item.quantidade + '× ' + item.nome"></span>
-                                <span class="block text-xs text-zinc-500" x-show="item.detalhe" x-text="item.detalhe"></span></span>
+                                <span class="block text-xs text-zinc-500" x-show="item.detalhe" x-text="item.detalhe"></span>
+                                <template x-for="campo in (item.personalizacao ?? [])" :key="campo.rotulo">
+                                    <span class="block text-xs text-vinho-800" x-text="campo.rotulo + ': ' + campo.valor"></span>
+                                </template></span>
                             <span class="whitespace-nowrap" x-text="reais(item.subtotal)"></span>
                         </li>
                     </template>
@@ -77,14 +89,15 @@
                     <span class="font-semibold">Total</span>
                     <span class="text-2xl font-bold text-vinho-800" x-text="reais(resumo.total)"></span>
                 </p>
-                <p class="text-xs text-zinc-600">No cartão, os juros do parcelamento aparecem na próxima tela, antes de você confirmar.</p>
+                <p class="text-xs text-zinc-600" x-show="!encomenda">No cartão, os juros do parcelamento aparecem na próxima tela, antes de você confirmar.</p>
+                <p class="text-xs text-zinc-600" x-show="encomenda" x-cloak>Você não paga nada agora. Preço e desconto ficam garantidos; o pagamento abre quando as reservas fecharem.</p>
 
                 <p class="rounded-lg bg-red-50 p-3 text-sm text-red-900" x-show="mensagem" x-text="mensagem" role="alert"></p>
 
-                <button type="submit" class="btn btn-primario w-full py-3 text-base" :disabled="enviando" @disabled(! $disponivel)>
-                    <span x-text="enviando ? 'Reservando suas peças…' : 'Ir para o pagamento'"></span>
+                <button type="submit" class="btn btn-primario w-full py-3 text-base" :disabled="enviando || (!encomenda && {{ $disponivel ? 'false' : 'true' }})">
+                    <span x-text="enviando ? (encomenda ? 'Confirmando…' : 'Reservando suas peças…') : (encomenda ? 'Confirmar reserva' : 'Ir para o pagamento')"></span>
                 </button>
-                <p class="text-xs text-zinc-500">Suas peças ficam reservadas por 30 minutos para você pagar com PIX ou cartão. Retirada em mãos na atlética.</p>
+                <p class="text-xs text-zinc-500" x-show="!encomenda">Suas peças ficam reservadas por 30 minutos para você pagar com PIX ou cartão. Retirada em mãos na atlética.</p>
             </aside>
         </form>
     </div>

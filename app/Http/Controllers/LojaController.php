@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\Banner;
+use App\Models\Campanha;
 use App\Models\Diretoria;
 use App\Models\Pagina;
 use App\Models\Produto;
 use App\Modulos\Catalogo\Vitrine;
 use App\Modulos\Pedidos\Carrinho;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,9 +29,28 @@ class LojaController extends Controller
             'prontaEntrega' => $produtos->where('tipo', 'estoque')->where('eh_kit', false)->take(8),
             'totalProntaEntrega' => $produtos->where('tipo', 'estoque')->where('eh_kit', false)->count(),
             'kits' => $produtos->where('eh_kit', true)->take(4),
-            'encomendas' => $produtos->where('tipo', 'encomenda')->where('eh_kit', false)->take(4),
+            ...$this->destaqueDeEncomenda($produtos),
             'temEquipe' => Diretoria::query()->whereHas('integrantes', fn ($q) => $q->where('ativo', true))->exists(),
         ]);
+    }
+
+    /**
+     * Campanha em destaque na home: a que fecha primeiro entre as com reservas abertas ou ainda por abrir.
+     *
+     * @param  Collection<int, Produto>  $produtos
+     */
+    private function destaqueDeEncomenda(Collection $produtos): array
+    {
+        $porCampanha = $produtos->where('tipo', 'encomenda')->groupBy('campanha_id');
+        $campanha = $porCampanha->map(fn ($lista) => $lista->first()->campanha)
+            ->filter(fn (Campanha $c) => $c->reservasAbertas() || $c->reservasAindaNaoAbriram())
+            ->sortBy(fn (Campanha $c) => [$c->reservasAbertas() ? 0 : 1, $c->data_x->timestamp])
+            ->first();
+
+        return [
+            'campanha' => $campanha,
+            'encomendas' => $campanha ? $porCampanha[$campanha->id]->sortBy('eh_kit')->take(4)->values() : collect(),
+        ];
     }
 
     public function catalogo(Request $request, string $tipo): View

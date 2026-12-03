@@ -33,6 +33,10 @@
                 <span class="selo bg-(--apoio) text-(--apoio-texto)">Últimas unidades</span>
             @elseif ($situacao === Vitrine::EM_BREVE)
                 <span class="selo bg-vinho-700 text-white">Encomenda · em breve</span>
+            @elseif ($situacao === Vitrine::RESERVAR)
+                <span class="selo bg-vinho-700 text-white">Encomenda · reserve já</span>
+            @elseif ($situacao === Vitrine::ENCERRADA)
+                <span class="selo bg-zinc-800 text-white">Reservas encerradas</span>
             @endif
             @if ($produto->eh_kit)
                 <span class="selo bg-white text-vinho-800 shadow-sm">Kit</span>

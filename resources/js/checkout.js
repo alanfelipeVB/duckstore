@@ -44,6 +44,7 @@ export function paginaCheckout(urls) {
             curso: salvo?.curso ?? '',
             periodo: salvo?.periodo ?? '',
             aceite_termos: false,
+            aceite_sem_reembolso: false,
             whatsapp_autorizado: salvo?.whatsapp_autorizado ?? false,
         },
         campos: [
@@ -65,8 +66,13 @@ export function paginaCheckout(urls) {
             this.carregando = false;
         },
 
+        /** Carrinho de encomenda termina em "Confirmar reserva", sem pagamento (RF-CHK-08). */
+        get encomenda() {
+            return this.resumo.tipo === 'encomenda';
+        },
+
         itensDoCarrinho() {
-            return Alpine.store('carrinho').itens.map(({ produto_id, variacao_id, pecas, quantidade }) => ({ produto_id, variacao_id, pecas, quantidade }));
+            return Alpine.store('carrinho').itens.map(({ produto_id, variacao_id, pecas, personalizacao, quantidade }) => ({ produto_id, variacao_id, pecas, personalizacao, quantidade }));
         },
 
         async enviar() {

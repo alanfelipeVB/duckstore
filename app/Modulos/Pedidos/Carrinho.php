@@ -2,6 +2,7 @@
 
 namespace App\Modulos\Pedidos;
 
+use App\Models\CampoPersonalizacao;
 use App\Models\Cupom;
 use App\Models\ItemKit;
 use App\Models\Produto;
@@ -18,12 +19,16 @@ use Illuminate\Support\Collection;
  * nome, preço e disponibilidade vêm sempre daqui (o cliente nunca define preço).
  *
  * O checkout usa a mesma conferência (paraPedido) antes de criar o pedido.
+ * Encomenda: sem estoque a conferir; vale a campanha aberta para reservas e a personalização (RN-08).
  */
 class Carrinho
 {
     public const MAX_ITENS = 30;
 
     public const MAX_QUANTIDADE = 10;
+
+    /** Limite de um campo de texto de personalização sem limite próprio. */
+    public const MAX_TEXTO_PERSONALIZACAO = 60;
 
     public function __construct(
         private readonly Vitrine $vitrine,
@@ -65,17 +70,24 @@ class Carrinho
         foreach ($itens as $i => $item) {
             $linhas[$i] = $this->linha($item, $produtos);
 
-            foreach ($linhas[$i]['_variacoes'] ?? [] as $variacaoId => $quantidade) {
-                $demanda[$variacaoId] = ($demanda[$variacaoId] ?? 0) + $quantidade;
+            // Encomenda é produzida depois: não consome estoque.
+            if (($linhas[$i]['tipo'] ?? null) === 'estoque') {
+                foreach ($linhas[$i]['_variacoes'] ?? [] as $variacaoId => $quantidade) {
+                    $demanda[$variacaoId] = ($demanda[$variacaoId] ?? 0) + $quantidade;
+                }
             }
         }
 
         $this->conferirEstoque($linhas, $demanda);
 
         $tipos = collect($linhas)->pluck('tipo')->filter()->unique();
-        $aviso = $tipos->count() > 1
-            ? 'Pronta entrega e encomenda não podem ir no mesmo carrinho. Remova os itens de um dos tipos.'
-            : null;
+        $campanhas = collect($linhas)->pluck('_campanha')->filter()->unique('id');
+        $aviso = match (true) {
+            $tipos->count() > 1 => 'Pronta entrega e encomenda não podem ir no mesmo carrinho. Remova os itens de um dos tipos.',
+            $campanhas->count() > 1 => 'Cada campanha é reservada separadamente. Deixe no carrinho só os itens de uma campanha.',
+            default => null,
+        };
+        $campanha = $campanhas->count() === 1 ? $campanhas->first() : null;
 
         $internas = $linhas;
         $linhas = array_map(fn (array $linha) => array_filter($linha, fn ($chave) => ! str_starts_with($chave, '_'), ARRAY_FILTER_USE_KEY), $linhas);
@@ -88,6 +100,12 @@ class Carrinho
 
         $resumo = [
             'tipo' => $tipos->count() === 1 ? $tipos->first() : null,
+            'campanha' => $campanha ? [
+                'id' => $campanha->id,
+                'nome' => $campanha->nome,
+                'data_x' => $campanha->data_x->toIso8601String(),
+                'data_y' => $campanha->data_y->toIso8601String(),
+            ] : null,
             'itens' => array_values($linhas),
             'subtotal' => $subtotal,
             'desconto' => $resultadoCupom['desconto'] ?? 0,
@@ -148,11 +166,67 @@ class Carrinho
             return $this->erro('Quantidade inválida (de 1 a '.self::MAX_QUANTIDADE.').', $base);
         }
 
-        if ($produto->ehEncomenda()) {
-            return $this->erro('As reservas deste produto ainda não abriram.', $base);
+        if ($produto->ehEncomenda() && ! $produto->campanha->reservasAbertas()) {
+            return $this->erro($produto->campanha->reservasAindaNaoAbriram()
+                ? 'As reservas desta campanha ainda não abriram.'
+                : 'As reservas desta campanha já fecharam.', $base);
         }
 
-        return $produto->eh_kit ? $this->linhaDeKit($produto, $item, $base) : $this->linhaSimples($produto, $item, $base);
+        $linha = $produto->eh_kit ? $this->linhaDeKit($produto, $item, $base) : $this->linhaSimples($produto, $item, $base);
+
+        return $linha['ok'] && $produto->ehEncomenda() ? $this->personalizar($linha, $produto, $item, $base) : $linha;
+    }
+
+    /**
+     * Personalização da encomenda (RF-LOJ-08, RN-08): confere cada campo e soma o acréscimo do produto
+     * (uma vez por peça, se algum campo foi preenchido). Valores ficam como "rótulo → valor".
+     */
+    private function personalizar(array $linha, Produto $produto, array $item, array $base): array
+    {
+        $enviados = is_array($item['personalizacao'] ?? null) ? $item['personalizacao'] : [];
+        $campos = $produto->aceitaPersonalizacao() ? $produto->camposPersonalizacao : collect();
+        $valores = [];
+
+        /** @var CampoPersonalizacao $campo */
+        foreach ($campos as $campo) {
+            $bruto = $enviados[$campo->id] ?? $enviados[(string) $campo->id] ?? '';
+            $valor = is_scalar($bruto) ? trim(preg_replace('/[\x00-\x1F\x7F]/u', '', (string) $bruto) ?? '') : '';
+
+            if ($valor === '') {
+                if ($campo->obrigatorio) {
+                    return $this->erro("Preencha “{$campo->rotulo}” na página do produto.", $base);
+                }
+
+                continue;
+            }
+
+            if ($campo->tipo === 'numero') {
+                if (! preg_match('/^-?\d{1,9}$/', $valor)
+                    || ($campo->minimo !== null && (int) $valor < $campo->minimo)
+                    || ($campo->maximo !== null && (int) $valor > $campo->maximo)) {
+                    return $this->erro("“{$campo->rotulo}” precisa ser um número"
+                        .($campo->minimo !== null && $campo->maximo !== null ? " de {$campo->minimo} a {$campo->maximo}" : '').'.', $base);
+                }
+                $valor = (string) (int) $valor;
+            } elseif (mb_strlen($valor) > ($campo->max_caracteres ?: self::MAX_TEXTO_PERSONALIZACAO)) {
+                return $this->erro("“{$campo->rotulo}” passou do limite de caracteres.", $base);
+            }
+
+            $valores[$campo->rotulo] = $valor;
+        }
+
+        $acrescimo = $valores !== [] ? $produto->acrescimo_personalizacao_centavos : 0;
+        $unitario = $linha['preco_unitario'] + $acrescimo;
+
+        return [
+            ...$linha,
+            'preco_unitario' => $unitario,
+            'subtotal' => $unitario * $linha['quantidade'],
+            'personalizacao' => array_map(fn ($rotulo, $valor) => ['rotulo' => $rotulo, 'valor' => $valor], array_keys($valores), $valores),
+            '_acrescimo' => $acrescimo,
+            '_personalizacao' => $valores,
+            '_campanha' => $produto->campanha,
+        ];
     }
 
     private function linhaSimples(Produto $produto, array $item, array $base): array

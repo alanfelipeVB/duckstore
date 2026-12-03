@@ -6,6 +6,9 @@
 
     $encomenda = $produto->ehEncomenda();
     $emBreve = $situacao === Vitrine::EM_BREVE;
+    $reservar = $situacao === Vitrine::RESERVAR;
+    $encerrada = $situacao === Vitrine::ENCERRADA;
+    $campanha = $produto->campanha;
     $esgotado = $situacao === Vitrine::ESGOTADO;
     $medidas = $produto->tabelaMedidas;
     $precoTexto = ($faixa[0] !== $faixa[1] ? 'A partir de ' : '').Dinheiro::formatar($faixa[0]);
@@ -76,12 +79,27 @@
                     </p>
                 @endif
 
-                @if ($emBreve)
-                    <div class="mt-5 rounded-2xl border border-vinho-200 bg-vinho-50 p-4">
-                        <p class="font-semibold text-vinho-800">Reservas em breve</p>
-                        <p class="mt-1 text-sm text-zinc-700">
-                            Esta peça é feita sob encomenda. Quando a campanha abrir, você reserva aqui sem pagar nada na hora;
-                            o link de pagamento chega por e-mail depois que as reservas fecham.
+                @if ($encomenda && $campanha)
+                    {{-- Campanha (RF-LOJ-07) --}}
+                    <div class="mt-5 rounded-2xl border border-vinho-200 bg-vinho-50 p-4 text-sm">
+                        <p class="font-semibold text-vinho-800">Encomenda · {{ $campanha->nome }}</p>
+                        <dl class="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+                            @if ($emBreve)
+                                <div><dt class="inline text-zinc-600">Reservas abrem:</dt> <dd class="inline font-semibold">{{ $campanha->reservas_abrem_em->format('d/m') }} às {{ $campanha->reservas_abrem_em->format('H') }}h{{ $campanha->reservas_abrem_em->format('i') }}</dd></div>
+                            @endif
+                            <div><dt class="inline text-zinc-600">Reservas até:</dt> <dd class="inline font-semibold">{{ $campanha->data_x->format('d/m') }} às {{ $campanha->data_x->format('H') }}h{{ $campanha->data_x->format('i') }}</dd></div>
+                            <div><dt class="inline text-zinc-600">Pagamento até:</dt> <dd class="inline font-semibold">{{ $campanha->data_y->format('d/m') }} às {{ $campanha->data_y->format('H') }}h{{ $campanha->data_y->format('i') }}</dd></div>
+                            @if ($campanha->previsao_entrega)
+                                <div><dt class="inline text-zinc-600">Previsão de entrega:</dt> <dd class="inline font-semibold">{{ $campanha->previsao_entrega }}</dd></div>
+                            @endif
+                        </dl>
+                        <p class="mt-2 text-zinc-700">
+                            @if ($encerrada)
+                                As reservas desta campanha já fecharam.
+                            @else
+                                Reservar não garante a compra: você não paga nada agora. O pagamento abre em {{ $campanha->data_x->format('d/m') }},
+                                pelo link que aparece na confirmação da reserva (e que chega por e-mail).
+                            @endif
                         </p>
                         <p class="mt-2 text-xs text-zinc-600">Peça sob encomenda não tem troca nem reembolso depois de paga.</p>
                     </div>
@@ -154,7 +172,29 @@
                 @endif
 
                 {{-- Personalização (encomenda) --}}
-                @if ($emBreve && $produto->aceitaPersonalizacao() && $produto->camposPersonalizacao->isNotEmpty())
+                @if ($reservar && $produto->aceitaPersonalizacao() && $produto->camposPersonalizacao->isNotEmpty())
+                    <fieldset class="mt-5 space-y-3 rounded-xl bg-zinc-50 p-4">
+                        <legend class="sr-only">Personalização</legend>
+                        <p class="text-sm font-semibold text-zinc-800">Personalização
+                            @if ($produto->acrescimo_personalizacao_centavos > 0)
+                                <span class="font-normal text-zinc-600">· acrescenta {{ Dinheiro::formatar($produto->acrescimo_personalizacao_centavos) }} se preenchida</span>
+                            @endif
+                        </p>
+                        <template x-for="campo in dados.campos" :key="campo.id">
+                            <div>
+                                <label :for="'pers-' + campo.id" class="rotulo">
+                                    <span x-text="campo.rotulo"></span><span x-show="!campo.obrigatorio" class="font-normal text-zinc-500"> (opcional)</span>
+                                </label>
+                                <input :id="'pers-' + campo.id" x-model="personalizacao[campo.id]" class="campo"
+                                       :type="campo.tipo === 'numero' ? 'number' : 'text'" :inputmode="campo.tipo === 'numero' ? 'numeric' : null"
+                                       :maxlength="campo.max_caracteres" :min="campo.minimo" :max="campo.maximo"
+                                       :class="tentou && erroDoCampo(campo) ? 'campo-erro' : ''">
+                                <p class="mt-1 text-xs" :class="tentou && erroDoCampo(campo) ? 'text-red-700' : 'text-zinc-500'"
+                                   x-text="(tentou && erroDoCampo(campo)) || campo.ajuda || ''"></p>
+                            </div>
+                        </template>
+                    </fieldset>
+                @elseif ($emBreve && $produto->aceitaPersonalizacao() && $produto->camposPersonalizacao->isNotEmpty())
                     <div class="mt-5 rounded-xl bg-zinc-50 p-4 text-sm">
                         <p class="font-semibold text-zinc-800">Personalizável</p>
                         <ul class="mt-1 list-disc pl-5 text-zinc-600">
@@ -178,7 +218,7 @@
                 </p>
 
                 {{-- Quantidade e botão --}}
-                @unless ($emBreve)
+                @unless ($emBreve || $encerrada)
                     <div class="mt-3 flex gap-3">
                         <div class="flex items-center rounded-lg border border-zinc-300">
                             <button type="button" @click="quantidade = Math.max(1, quantidade - 1)" class="px-3 py-3 text-lg" aria-label="Diminuir quantidade">−</button>
@@ -188,11 +228,11 @@
                         @if ($esgotado)
                             <button type="button" disabled class="btn flex-1 bg-zinc-200 py-3 text-base text-zinc-500">Esgotado</button>
                         @else
-                            <button type="button" @click="adicionar()" class="btn btn-primario flex-1 py-3 text-base">Adicionar ao carrinho</button>
+                            <button type="button" @click="adicionar()" class="btn btn-primario flex-1 py-3 text-base">{{ $reservar ? 'Adicionar à reserva' : 'Adicionar ao carrinho' }}</button>
                         @endif
                     </div>
                 @else
-                    <button type="button" disabled class="btn mt-3 w-full bg-zinc-200 py-3 text-base text-zinc-500">Reservas em breve</button>
+                    <button type="button" disabled class="btn mt-3 w-full bg-zinc-200 py-3 text-base text-zinc-500">{{ $encerrada ? 'Reservas encerradas' : 'Reservas em breve' }}</button>
                 @endunless
 
                 <div x-show="mensagem" x-cloak x-transition class="mt-3 flex items-center gap-3 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">
@@ -202,8 +242,8 @@
                 </div>
 
                 <div x-show="conflito" x-cloak class="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="alert">
-                    <p class="font-semibold">Seu carrinho já tem itens de outro tipo.</p>
-                    <p class="mt-1">Pronta entrega e encomenda são finalizadas separadamente. Finalize o carrinho atual ou esvazie para adicionar esta peça.</p>
+                    <p class="font-semibold" x-text="conflito === 'campanha' ? 'Seu carrinho já tem reservas de outra campanha.' : 'Seu carrinho já tem itens de outro tipo.'"></p>
+                    <p class="mt-1" x-text="conflito === 'campanha' ? 'Cada campanha tem datas próprias e é reservada separadamente. Finalize o carrinho atual ou esvazie para adicionar esta peça.' : 'Pronta entrega e encomenda são finalizadas separadamente. Finalize o carrinho atual ou esvazie para adicionar esta peça.'"></p>
                     <div class="mt-3 flex flex-wrap gap-2">
                         <a href="{{ route('loja.carrinho') }}" class="btn btn-primario">Ir para o carrinho</a>
                         <button type="button" @click="adicionar(true)" class="btn btn-secundario">Esvaziar e adicionar</button>

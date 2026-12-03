@@ -9,6 +9,8 @@
         <a href="{{ route('admin.pedidos.index') }}" class="text-sm font-semibold text-vinho-700 hover:underline">← Pedidos</a>
         <span class="selo bg-zinc-200 text-zinc-800">{{ $pedido->rotuloStatus() }}</span>
         @if ($pedido->teste) <span class="selo bg-amber-100 text-amber-900">Pedido de teste</span> @endif
+        @if ($pedido->campanha) <a href="{{ route('admin.campanhas.edit', $pedido->campanha) }}" class="selo bg-vinho-100 text-vinho-800 hover:underline">Encomenda · {{ $pedido->campanha->nome }}</a> @endif
+        @if ($pedido->cobranca) <a href="{{ route('loja.pagamento', $pedido->cobranca) }}" target="_blank" class="text-sm font-semibold text-vinho-700 hover:underline">Página do cliente ↗</a> @endif
     </div>
 
     @if ($pedido->precisa_atencao)

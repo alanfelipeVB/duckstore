@@ -58,9 +58,14 @@ const carrinho = {
         }
     },
 
-    /** Retorna 'ok' ou 'conflito' (pronta entrega e encomenda não se misturam: RF-CHK-02). */
+    /**
+     * Retorna 'ok', 'conflito' (pronta entrega e encomenda não se misturam: RF-CHK-02)
+     * ou 'campanha' (uma campanha por carrinho: RF-CHK-03).
+     */
     adicionar(item) {
         if (this.tipo && this.tipo !== item.tipo) return 'conflito';
+        const campanha = this.itens[0]?.campanha_id ?? null;
+        if (item.tipo === 'encomenda' && campanha && campanha !== item.campanha_id) return 'campanha';
 
         const existente = this.itens.find((i) => i.chave === item.chave);
         if (existente) {
@@ -101,6 +106,7 @@ function produtoLoja(dados) {
         tamanho: unica?.tamanho ?? (dados.opcoes.tamanhos.length === 1 ? dados.opcoes.tamanhos[0] : ''),
         modelo: unica?.modelo ?? (dados.opcoes.modelos.length === 1 ? dados.opcoes.modelos[0] : ''),
         pecas: dados.pecas.map((p) => (p.variacoes.length === 1 ? p.variacoes[0].id : '')),
+        personalizacao: Object.fromEntries((dados.campos ?? []).map((c) => [c.id, ''])),
         foto: 0,
         quantidade: 1,
         medidas: false,
@@ -142,7 +148,28 @@ function produtoLoja(dados) {
 
         get preco() {
             if (this.dados.kit) return this.dados.preco;
-            return this.variacao?.preco ?? Math.min(...this.dados.variacoes.map((v) => v.preco));
+            const base = this.variacao?.preco ?? Math.min(...this.dados.variacoes.map((v) => v.preco));
+            return base + (this.personalizado ? this.dados.acrescimo : 0);
+        },
+
+        /** Algum campo de personalização preenchido (o acréscimo vale uma vez por peça). */
+        get personalizado() {
+            return Object.values(this.personalizacao).some((v) => String(v ?? '').trim() !== '');
+        },
+
+        /** Mesmas regras do servidor (Carrinho::personalizacao). */
+        erroDoCampo(campo) {
+            const valor = String(this.personalizacao[campo.id] ?? '').trim();
+            if (valor === '') return campo.obrigatorio ? 'Preencha este campo.' : null;
+            if (campo.tipo === 'numero') {
+                if (!/^-?\d+$/.test(valor)) return 'Use só números inteiros.';
+                const n = Number(valor);
+                if (campo.minimo !== null && n < campo.minimo) return `O mínimo é ${campo.minimo}.`;
+                if (campo.maximo !== null && n > campo.maximo) return `O máximo é ${campo.maximo}.`;
+            } else if (campo.max_caracteres && valor.length > campo.max_caracteres) {
+                return `Até ${campo.max_caracteres} caracteres.`;
+            }
+            return null;
         },
 
         get pecasCompletas() {
@@ -150,7 +177,8 @@ function produtoLoja(dados) {
         },
 
         get pronto() {
-            if (this.dados.situacao === 'em_breve') return false;
+            if (['em_breve', 'encerrada'].includes(this.dados.situacao)) return false;
+            if ((this.dados.campos ?? []).some((c) => this.erroDoCampo(c))) return false;
             if (this.dados.kit) {
                 return this.pecasCompletas && this.pecas.every((id, i) =>
                     this.dados.pecas[i].variacoes.find((v) => v.id === Number(id))?.situacao !== 'esgotado');
@@ -167,6 +195,7 @@ function produtoLoja(dados) {
             if (nomes.length) return 'Escolha ' + nomes.join(' e ') + '.';
             if (!this.variacao) return 'Essa combinação não existe. Escolha outra.';
             if (this.variacao.situacao === 'esgotado') return 'Essa opção esgotou.';
+            if ((this.dados.campos ?? []).some((c) => this.erroDoCampo(c))) return 'Confira a personalização.';
             return null;
         },
 
@@ -175,25 +204,32 @@ function produtoLoja(dados) {
             if (!this.pronto) return;
 
             const pecas = this.dados.kit ? this.pecas.map(Number) : [];
+            // Só os campos preenchidos; a mesma peça com personalização diferente é outra linha.
+            const personalizacao = Object.fromEntries(Object.entries(this.personalizacao)
+                .map(([id, v]) => [id, String(v ?? '').trim()]).filter(([, v]) => v !== ''));
             const item = {
-                chave: [this.dados.id, this.variacao?.id ?? 'kit', ...pecas].join('-'),
+                chave: [this.dados.id, this.variacao?.id ?? 'kit', ...pecas].join('-') +
+                    (Object.keys(personalizacao).length ? '-' + JSON.stringify(personalizacao) : ''),
                 produto_id: this.dados.id,
                 variacao_id: this.variacao?.id ?? null,
                 pecas,
+                personalizacao,
                 quantidade: this.quantidade,
                 tipo: this.dados.tipo,
+                campanha_id: this.dados.campanha_id,
             };
 
             const loja = Alpine.store('carrinho');
             if (substituir) loja.esvaziar();
-            if (loja.adicionar(item) === 'conflito') {
-                this.conflito = true;
+            const resultado = loja.adicionar(item);
+            if (resultado !== 'ok') {
+                this.conflito = resultado;
                 return;
             }
 
             this.conflito = false;
             this.tentou = false;
-            this.mensagem = 'Quack! Adicionado ao carrinho.';
+            this.mensagem = this.dados.tipo === 'encomenda' ? 'Quack! Adicionado à reserva.' : 'Quack! Adicionado ao carrinho.';
             clearTimeout(this._timer);
             this._timer = setTimeout(() => (this.mensagem = null), 4000);
         },
@@ -239,7 +275,7 @@ function paginaCarrinho(urlConferir) {
                         'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content,
                     },
                     body: JSON.stringify({
-                        itens: itens.map(({ produto_id, variacao_id, pecas, quantidade }) => ({ produto_id, variacao_id, pecas, quantidade })),
+                        itens: itens.map(({ produto_id, variacao_id, pecas, personalizacao, quantidade }) => ({ produto_id, variacao_id, pecas, personalizacao, quantidade })),
                         cupom: Alpine.store('carrinho').cupom || null,
                     }),
                 });
@@ -265,7 +301,34 @@ function paginaCarrinho(urlConferir) {
     };
 }
 
+/** Contagem regressiva (dias, horas, minutos, segundos) até uma data ISO. */
+function contagem(alvo) {
+    return {
+        partes: [],
+        init() {
+            this.atualizar();
+            this._timer = setInterval(() => this.atualizar(), 1000);
+        },
+        destroy() {
+            clearInterval(this._timer);
+        },
+        atualizar() {
+            let s = Math.max(0, Math.floor((new Date(alvo) - Date.now()) / 1000));
+            const dias = Math.floor(s / 86400);
+            s %= 86400;
+            const dois = (n) => String(n).padStart(2, '0');
+            this.partes = [
+                { rotulo: 'dias', valor: dias },
+                { rotulo: 'horas', valor: dois(Math.floor(s / 3600)) },
+                { rotulo: 'min', valor: dois(Math.floor((s % 3600) / 60)) },
+                { rotulo: 'seg', valor: dois(s % 60) },
+            ];
+        },
+    };
+}
+
 document.addEventListener('alpine:init', () => {
+    window.Alpine.data('contagem', contagem);
     window.Alpine.store('carrinho', carrinho);
     window.Alpine.data('produtoLoja', produtoLoja);
     window.Alpine.data('paginaCarrinho', paginaCarrinho);
