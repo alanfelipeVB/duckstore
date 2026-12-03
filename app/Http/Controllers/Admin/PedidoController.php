@@ -9,6 +9,7 @@ use App\Models\Pedido;
 use App\Modulos\Pagamentos\ConfiguracaoPagamento;
 use App\Modulos\Pagamentos\Gateways\Simulador;
 use App\Modulos\Pagamentos\Pagamentos;
+use App\Modulos\Pedidos\Reservas;
 use App\Modulos\Pedidos\StatusDoPedido;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -95,21 +96,28 @@ class PedidoController extends Controller
             ->first();
     }
 
-    public function cancelar(Request $request, Pedido $pedido, StatusDoPedido $status): RedirectResponse
+    public function cancelar(Request $request, Pedido $pedido, StatusDoPedido $status, Reservas $reservas): RedirectResponse
     {
         $motivo = $request->validate(['motivo' => ['required', 'string', 'min:3', 'max:200']])['motivo'];
+        $encomenda = $pedido->tipo === 'encomenda';
 
         try {
-            DB::transaction(function () use ($pedido, $status, $motivo) {
+            DB::transaction(function () use ($pedido, $status, $reservas, $motivo, $encomenda) {
                 $antes = $pedido->status;
-                $status->cancelar($pedido, $motivo);
-                $pedido->cobranca?->status === 'pendente' && $pedido->cobranca->forceFill(['status' => 'cancelada'])->save();
+                if ($encomenda) {
+                    $reservas->cancelar($pedido, $motivo); // recalcula a cobrança das outras reservas do cliente
+                } else {
+                    $status->cancelar($pedido, $motivo);
+                    $pedido->cobranca?->status === 'pendente' && $pedido->cobranca->forceFill(['status' => 'cancelada'])->save();
+                }
                 Auditoria::registrar('pedido_cancelado', $pedido, antes: ['status' => $antes], depois: ['status' => 'cancelado', 'motivo' => $motivo]);
             });
         } catch (InvalidArgumentException $e) {
             throw ValidationException::withMessages(['motivo' => $e->getMessage()]);
         }
 
-        return redirect()->route('admin.pedidos.show', $pedido)->with('sucesso', "Pedido {$pedido->codigo} cancelado. As peças voltaram a ficar disponíveis.");
+        return redirect()->route('admin.pedidos.show', $pedido)->with('sucesso', $encomenda
+            ? "Reserva {$pedido->codigo} cancelada. O valor a pagar do cliente foi recalculado."
+            : "Pedido {$pedido->codigo} cancelado. As peças voltaram a ficar disponíveis.");
     }
 }

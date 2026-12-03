@@ -66,7 +66,17 @@
         </section>
     </div>
 
-    @if (in_array($pedido->status, ['aguardando_pagamento', 'expirado'], true))
+    @if ($pedido->tipo === 'encomenda' && in_array($pedido->status, Pedido::CANCELAVEIS_ENCOMENDA, true))
+        <form method="POST" action="{{ route('admin.pedidos.cancelar', $pedido) }}" class="cartao mt-4 max-w-xl space-y-3 p-5"
+              onsubmit="return confirm('Cancelar a reserva {{ $pedido->codigo }}? Ela não volta, nem se a Data Y for prorrogada.')">
+            @csrf
+            @method('PATCH')
+            <h2 class="font-semibold">Cancelar reserva</h2>
+            <p class="text-sm text-zinc-600">Só antes do pagamento. O valor a pagar das outras reservas do cliente é recalculado; um PIX já gerado com o valor antigo deixa de valer.</p>
+            <x-campo nome="motivo" rotulo="Motivo" maxlength="200" required />
+            <button type="submit" class="btn btn-perigo">Cancelar reserva</button>
+        </form>
+    @elseif ($pedido->tipo !== 'encomenda' && in_array($pedido->status, ['aguardando_pagamento', 'expirado'], true))
         <form method="POST" action="{{ route('admin.pedidos.cancelar', $pedido) }}" class="cartao mt-4 max-w-xl space-y-3 p-5"
               onsubmit="return confirm('Cancelar o pedido {{ $pedido->codigo }}?')">
             @csrf

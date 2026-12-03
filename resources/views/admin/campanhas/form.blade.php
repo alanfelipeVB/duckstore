@@ -1,4 +1,5 @@
 @php
+    use App\Http\Controllers\Admin\CampanhaController;
     use App\Support\Dinheiro;
     $novo = ! $campanha->exists;
     $datas = $novo || $campanha->datasEditaveis();
@@ -91,6 +92,23 @@
                     @else
                         <p class="text-zinc-600">{{ $reservas }} reserva(s) de {{ $clientes }} cliente(s).</p>
                     @endif
+
+                    @if ($campanha->prorrogavel())
+                        <form method="POST" action="{{ route('admin.campanhas.prorrogar', $campanha) }}" class="space-y-2 border-t border-zinc-100 pt-3"
+                              onsubmit="return confirm('Prorrogar a Data Y? Reservas não pagas voltam a aceitar pagamento até a nova data.')">
+                            @csrf @method('PATCH')
+                            <h3 class="font-semibold">Prorrogar pagamento</h3>
+                            <p class="text-zinc-600">
+                                Data Y atual: <strong>{{ $campanha->data_y->format('d/m/Y H:i') }}</strong>
+                                @if (! $campanha->data_y->equalTo($campanha->data_y_original))
+                                    <span class="block text-xs text-zinc-500">Original: {{ $campanha->data_y_original->format('d/m/Y H:i') }}</span>
+                                @endif
+                            </p>
+                            <x-campo nome="data_y" rotulo="Nova Data Y" tipo="datetime-local" :valor="$data($campanha->data_y->copy()->addDays(2))" required />
+                            <p class="text-xs text-zinc-500">Reservas “Não pago” voltam a “Aguardando pagamento”; as canceladas não voltam.</p>
+                            <button class="btn btn-secundario w-full">Prorrogar Data Y</button>
+                        </form>
+                    @endif
                 </section>
 
                 <section class="cartao p-5 text-sm">
@@ -114,20 +132,66 @@
         @endunless
     </div>
 
-    @if (! $novo && $cobrancas->isNotEmpty())
-        <section class="cartao mt-4 p-5 text-sm">
-            <h2 class="mb-1 font-semibold">Clientes com reserva</h2>
-            <p class="mb-3 text-xs text-zinc-500">Cada cliente tem um link fixo para acompanhar as reservas e, depois da Data X, pagar. Lista completa e filtros na próxima parte (M9b).</p>
-            <ul class="divide-y divide-zinc-100">
-                @foreach ($cobrancas as $cobranca)
-                    <li class="flex flex-wrap items-center justify-between gap-2 py-2" x-data="{ copiado: false }">
-                        <span>{{ $cobranca->cliente->nome }} <span class="text-zinc-500">· {{ $cobranca->cliente->email }} · {{ Dinheiro::formatar($cobranca->valor_centavos) }}</span></span>
-                        <button type="button" class="btn btn-secundario"
-                                @click="navigator.clipboard.writeText(@js(route('loja.pagamento', $cobranca))); copiado = true; setTimeout(() => copiado = false, 2000)"
-                                x-text="copiado ? 'Copiado!' : 'Copiar link do cliente'"></button>
-                    </li>
+    @if (! $novo && $reservas > 0)
+        {{-- Reservas da campanha (RF-CMP-04) --}}
+        <section class="cartao mt-4 p-5 text-sm" id="reservas">
+            <h2 class="mb-3 font-semibold">Reservas</h2>
+
+            <nav class="mb-3 flex flex-wrap gap-2" aria-label="Filtrar reservas por situação">
+                <a href="{{ route('admin.campanhas.edit', [$campanha, 'busca' => $filtros['busca'] ?? null]) }}#reservas"
+                   class="selo {{ empty($filtros['situacao']) ? 'bg-vinho-700 text-white' : 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200' }}">Todas · {{ $reservas }}</a>
+                @foreach (CampanhaController::FILTROS as $chave => $filtro)
+                    <a href="{{ route('admin.campanhas.edit', [$campanha, 'situacao' => $chave, 'busca' => $filtros['busca'] ?? null]) }}#reservas"
+                       class="selo {{ ($filtros['situacao'] ?? null) === $chave ? 'bg-vinho-700 text-white' : 'bg-zinc-100 text-zinc-800 hover:bg-zinc-200' }}">{{ $filtro['rotulo'] }} · {{ $contadores[$chave] }}</a>
                 @endforeach
-            </ul>
+            </nav>
+
+            <form method="GET" action="{{ route('admin.campanhas.edit', $campanha) }}#reservas" class="mb-3 flex gap-2">
+                @if (! empty($filtros['situacao'])) <input type="hidden" name="situacao" value="{{ $filtros['situacao'] }}"> @endif
+                <label for="busca-reservas" class="sr-only">Buscar por nome, e-mail ou código</label>
+                <input id="busca-reservas" name="busca" value="{{ $filtros['busca'] ?? '' }}" class="campo max-w-xs" placeholder="Nome, e-mail ou código">
+                <button class="btn btn-secundario">Buscar</button>
+            </form>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left">
+                    <thead class="text-xs text-zinc-500">
+                        <tr>
+                            <th class="py-2 pr-3 font-medium">Reserva</th>
+                            <th class="py-2 pr-3 font-medium">Cliente</th>
+                            <th class="py-2 pr-3 font-medium">Peças</th>
+                            <th class="py-2 pr-3 font-medium">Total</th>
+                            <th class="py-2 pr-3 font-medium">Situação</th>
+                            <th class="py-2 font-medium"><span class="sr-only">Link do cliente</span></th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-zinc-100">
+                        @forelse ($lista as $pedido)
+                            <tr>
+                                <td class="py-2 pr-3"><a href="{{ route('admin.pedidos.show', $pedido) }}" class="font-semibold text-vinho-700 hover:underline">{{ $pedido->codigo }}</a></td>
+                                <td class="py-2 pr-3">{{ $pedido->cliente_nome }}<span class="block text-xs text-zinc-500">{{ $pedido->cliente_email }}</span></td>
+                                <td class="py-2 pr-3">{{ $pedido->itensPrincipais->sum('quantidade') }}</td>
+                                <td class="py-2 pr-3 whitespace-nowrap">{{ Dinheiro::formatar($pedido->total_centavos) }}</td>
+                                <td class="py-2 pr-3">
+                                    <span class="selo bg-zinc-200 text-zinc-800">{{ $pedido->rotuloStatus() }}</span>
+                                    @if ($pedido->precisa_atencao) <span class="selo bg-red-100 text-red-800">Atenção</span> @endif
+                                </td>
+                                <td class="py-2 text-right" x-data="{ copiado: false }">
+                                    @if ($pedido->cobranca)
+                                        <button type="button" class="btn btn-secundario whitespace-nowrap"
+                                                @click="navigator.clipboard.writeText(@js(route('loja.pagamento', $pedido->cobranca))); copiado = true; setTimeout(() => copiado = false, 2000)"
+                                                x-text="copiado ? 'Copiado!' : 'Copiar link'"></button>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="py-4 text-center text-zinc-500">Nenhuma reserva encontrada.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-2 text-xs text-zinc-500">O link do cliente é o mesmo para todas as reservas dele na campanha: mostra as reservas e, depois da Data X, o pagamento.</p>
+            <div class="mt-3">{{ $lista->fragment('reservas')->links() }}</div>
         </section>
     @endif
 </x-layouts.admin>

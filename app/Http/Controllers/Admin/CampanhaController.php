@@ -3,12 +3,18 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Auditoria;
 use App\Models\Campanha;
+use App\Models\Pedido;
+use App\Modulos\Pedidos\Reservas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 /**
  * Campanhas de encomenda (RF-CMP-01). Nascem em rascunho; publicadas aparecem na loja.
@@ -47,16 +53,68 @@ class CampanhaController extends Controller
             ->with('sucesso', 'Campanha criada como rascunho. Ligue os produtos de encomenda a ela e publique quando estiver pronta.');
     }
 
-    public function edit(Campanha $campanha): View
+    /** Situações da lista de reservas (RF-CMP-04): filtro => status dos pedidos. */
+    public const FILTROS = [
+        'reservado' => ['rotulo' => 'Reservadas', 'status' => ['reservado']],
+        'aguardando_pagamento' => ['rotulo' => 'Aguardando pagamento', 'status' => ['aguardando_pagamento']],
+        'pagas' => ['rotulo' => 'Pagas', 'status' => Pedido::PAGOS],
+        'nao_pago' => ['rotulo' => 'Não pagas', 'status' => ['nao_pago']],
+        'cancelado' => ['rotulo' => 'Canceladas', 'status' => ['cancelado', 'estornado']],
+    ];
+
+    public function edit(Request $request, Campanha $campanha): View
     {
         $campanha->load(['produtos' => fn ($q) => $q->ordenados()]);
+        $filtros = $request->validate([
+            'situacao' => ['nullable', Rule::in(array_keys(self::FILTROS))],
+            'busca' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $porStatus = $campanha->pedidos()->toBase()->groupBy('status')->selectRaw('status, COUNT(*) AS total')->pluck('total', 'status');
+        $contadores = collect(self::FILTROS)->map(fn ($f) => (int) collect($f['status'])->sum(fn ($s) => $porStatus[$s] ?? 0));
+
+        $lista = $campanha->pedidos()
+            ->with(['cobranca', 'itensPrincipais'])
+            ->when($filtros['situacao'] ?? null, fn ($q, $s) => $q->whereIn('status', self::FILTROS[$s]['status']))
+            ->when(trim($filtros['busca'] ?? '') ?: null, function ($q, $busca) {
+                $termo = '%'.str_replace(['%', '_'], ['\%', '\_'], $busca).'%';
+                $q->where(fn ($q) => $q->where('cliente_nome', 'like', $termo)->orWhere('cliente_email', 'like', $termo)->orWhere('codigo', 'like', $termo));
+            })
+            ->orderBy('cliente_nome')->orderBy('id')
+            ->paginate(50)->withQueryString();
 
         return view('admin.campanhas.form', [
             'campanha' => $campanha,
-            'reservas' => $campanha->pedidos()->count(),
+            'reservas' => (int) $porStatus->sum(),
             'clientes' => $campanha->cobrancas()->count(),
-            'cobrancas' => $campanha->cobrancas()->with('cliente')->latest('id')->limit(50)->get(),
+            'contadores' => $contadores,
+            'lista' => $lista,
+            'filtros' => $filtros,
         ]);
+    }
+
+    /** Adia a Data Y (RN-27); reservas "Não pago" voltam a aceitar pagamento. Auditado. */
+    public function prorrogar(Request $request, Campanha $campanha, Reservas $reservas): RedirectResponse
+    {
+        $dados = $request->validate(['data_y' => ['required', 'date']], [], ['data_y' => 'nova Data Y']);
+        $antes = $campanha->data_y;
+        $novaData = Carbon::parse($dados['data_y']);
+
+        try {
+            $reabertas = DB::transaction(function () use ($campanha, $reservas, $novaData, $antes) {
+                $reabertas = $reservas->prorrogar($campanha, $novaData);
+                Auditoria::registrar('campanha_prorrogada', $campanha,
+                    antes: ['data_y' => $antes->format('Y-m-d H:i')],
+                    depois: ['data_y' => $novaData->format('Y-m-d H:i'), 'reservas_reabertas' => $reabertas]);
+
+                return $reabertas;
+            });
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['data_y' => $e->getMessage()]);
+        }
+
+        return back()->with('sucesso', 'Data Y prorrogada para '.$novaData->format('d/m/Y H:i').'.'
+            .($reabertas ? " {$reabertas} reserva(s) não paga(s) voltaram a aceitar pagamento." : ''));
     }
 
     public function update(Request $request, Campanha $campanha): RedirectResponse

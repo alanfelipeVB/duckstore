@@ -141,6 +141,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::resource('campanhas', CampanhaController::class)->except('show');
         Route::patch('campanhas/{campanha}/publicar', [CampanhaController::class, 'publicar'])->name('campanhas.publicar');
         Route::patch('campanhas/{campanha}/despublicar', [CampanhaController::class, 'despublicar'])->name('campanhas.despublicar');
+        Route::patch('campanhas/{campanha}/prorrogar', [CampanhaController::class, 'prorrogar'])->name('campanhas.prorrogar');
         Route::get('parcelamento', [ParcelamentoController::class, 'edit'])->name('parcelamento.edit');
         Route::put('parcelamento', [ParcelamentoController::class, 'update'])->name('parcelamento.update');
 
