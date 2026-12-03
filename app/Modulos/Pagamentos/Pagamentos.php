@@ -4,6 +4,7 @@ namespace App\Modulos\Pagamentos;
 
 use App\Models\Cobranca;
 use App\Models\Pagamento;
+use App\Modulos\Notificacoes\Emails;
 use App\Modulos\Pedidos\StatusDoPedido;
 use App\Modulos\Precificacao\Juros;
 use App\Support\Dinheiro;
@@ -20,6 +21,7 @@ class Pagamentos
         private readonly ConfiguracaoPagamento $configuracao,
         private readonly Juros $juros,
         private readonly StatusDoPedido $status,
+        private readonly Emails $emails,
     ) {}
 
     /** Validade de um PIX de encomenda: gerado sob demanda, vale 30 min, sem passar da Data Y (RN-56). */
@@ -154,7 +156,7 @@ class Pagamentos
                 'estornado' => in_array($anterior, ['aprovado', 'contestado'], true)
                     ? $this->estornar($pagamento, $resposta->motivo ?? 'Pagamento estornado.')
                     : null,
-                'contestado' => $this->anotarPedidos($pagamento, $resposta->motivo ?? 'Pagamento contestado.'),
+                'contestado' => $this->contestar($pagamento, $resposta->motivo ?? 'Pagamento contestado.'),
                 default => null,
             };
         });
@@ -186,6 +188,7 @@ class Pagamentos
             foreach ($cobranca->pedidos as $pedido) {
                 $this->status->pagar($pedido);
             }
+            $this->emails->pagamentoConfirmado($cobranca); // RF-NOT-01 / RF-NOT-08
         });
     }
 
@@ -206,6 +209,37 @@ class Pagamentos
 
         foreach ($cobranca->pedidos as $pedido) {
             $this->status->estornar($pedido, $motivo);
+        }
+
+        // RF-NOT-13 ao cliente e RF-NOT-17 aos admins, só se algum pedido virou "Estornado".
+        $estornados = $cobranca->pedidos()->where('status', 'estornado')->orderBy('id')->get();
+        if ($estornados->isEmpty()) {
+            return;
+        }
+        $dados = ['pagamento_id' => $pagamento->id];
+        $cobranca->tipo === 'encomenda'
+            ? $this->emails->paraCobranca('estorno', $cobranca, $dados)
+            : $this->emails->paraPedido('estorno', $estornados->first(), $dados);
+        $this->emails->alertarAdmins($estornados->first(), $dados + [
+            'evento' => 'estorno',
+            'feito' => $cobranca->tipo === 'encomenda'
+                ? 'reservas marcadas como Estornado'
+                : 'pedido marcado como Estornado; peças não retiradas voltaram ao estoque',
+        ]);
+    }
+
+    /** Contestação aberta: alerta no pedido e e-mail aos admins (RN-38), sem mexer no estoque. */
+    private function contestar(Pagamento $pagamento, string $motivo): void
+    {
+        $this->anotarPedidos($pagamento, $motivo);
+
+        $pedido = $pagamento->cobranca->pedidos()->orderBy('id')->first();
+        if ($pedido !== null) {
+            $this->emails->alertarAdmins($pedido, [
+                'evento' => 'contestacao',
+                'pagamento_id' => $pagamento->id,
+                'feito' => 'pedido marcado para atenção; nada mudou no estoque',
+            ]);
         }
     }
 

@@ -8,6 +8,7 @@ use App\Models\Cupom;
 use App\Models\Pedido;
 use App\Models\Variacao;
 use App\Modulos\Estoque\Estoque;
+use App\Modulos\Notificacoes\Emails;
 use App\Modulos\Pagamentos\ConfiguracaoPagamento;
 use App\Modulos\Precificacao\Calculadora;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class Checkout
         private readonly Calculadora $calculadora,
         private readonly ConfiguracaoPagamento $configuracao,
         private readonly StatusDoPedido $status,
+        private readonly Emails $emails,
     ) {}
 
     /**
@@ -102,6 +104,7 @@ class Checkout
             if ($conta['total'] === 0) {
                 $cobranca->forceFill(['status' => 'paga', 'paga_em' => now()])->save();
                 $this->status->pagar($pedido);
+                $this->emails->pagamentoConfirmado($cobranca);
             }
 
             return $pedido->fresh();

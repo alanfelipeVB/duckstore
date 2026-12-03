@@ -56,6 +56,7 @@ class Campanha extends Model
             'data_y' => 'datetime',
             'data_y_original' => 'datetime',
             'fechada_em' => 'datetime',
+            'prorrogada_em' => 'datetime',
             'cancelada_em' => 'datetime',
         ];
     }

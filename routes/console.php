@@ -10,3 +10,9 @@ Schedule::command('pagamentos:conferir')->everyFiveMinutes()->withoutOverlapping
 
 // Datas das campanhas de encomenda (RN-26/RN-27): fecha as reservas na Data X e encerra o pagamento na Data Y.
 Schedule::command('campanhas:prazos')->everyMinute()->withoutOverlapping();
+
+// Lembretes de pagamento das encomendas (RN-28): às 9h de 2 dias antes e do dia da Data Y.
+Schedule::command('emails:lembretes')->everyFiveMinutes()->withoutOverlapping();
+
+// Fila dos e-mails (RNF-16): a hospedagem compartilhada não mantém processo aberto, então o cron a esvazia.
+Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();

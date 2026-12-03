@@ -8,6 +8,7 @@ use App\Models\Cobranca;
 use App\Models\Cupom;
 use App\Models\Pagamento;
 use App\Models\Pedido;
+use App\Modulos\Notificacoes\Emails;
 use App\Modulos\Pagamentos\ConfiguracaoPagamento;
 use App\Modulos\Precificacao\Calculadora;
 use Illuminate\Support\Carbon;
@@ -30,6 +31,7 @@ class Reservas
         private readonly Calculadora $calculadora,
         private readonly ConfiguracaoPagamento $configuracao,
         private readonly StatusDoPedido $status,
+        private readonly Emails $emails,
     ) {}
 
     /**
@@ -114,6 +116,7 @@ class Reservas
             }
             $this->status->iniciar($pedido);
             $this->recalcular($cobranca);
+            $this->emails->paraPedido('reserva_confirmada', $pedido); // RF-NOT-03
 
             return $pedido->fresh();
         });
@@ -143,6 +146,10 @@ class Reservas
         } elseif ($total === 0 && $cobranca->status === 'pendente' && $cobranca->campanha?->status === 'em_cobranca') {
             $cobranca->forceFill(['status' => 'paga', 'paga_em' => now()]);
             $pedidos->each(fn (Pedido $p) => $this->status->pagar($p));
+            $cobranca->save();
+            $this->emails->pagamentoConfirmado($cobranca);
+
+            return;
         }
 
         $cobranca->save();
@@ -161,8 +168,12 @@ class Reservas
 
             $campanha->pedidos()->where('status', 'reservado')->get()
                 ->each(fn (Pedido $p) => $this->status->liberarPagamento($p));
-            $campanha->cobrancas()->where('status', 'pendente')->get()
-                ->each(fn (Cobranca $c) => $this->recalcular($c));
+            $campanha->cobrancas()->where('status', 'pendente')->get()->each(function (Cobranca $c) {
+                $this->recalcular($c);
+                if ($c->fresh()->aberta()) {
+                    $this->emails->paraCobranca('link_pagamento', $c); // RF-NOT-04
+                }
+            });
 
             return true;
         });
@@ -179,8 +190,10 @@ class Reservas
 
             $campanha->forceFill(['status' => 'encerrada'])->save();
 
-            $campanha->cobrancas()->where('status', 'pendente')->lockForUpdate()->get()
-                ->each(fn (Cobranca $c) => $c->forceFill(['status' => 'nao_paga'])->save());
+            $campanha->cobrancas()->where('status', 'pendente')->lockForUpdate()->get()->each(function (Cobranca $c) {
+                $c->forceFill(['status' => 'nao_paga'])->save();
+                $this->emails->paraCobranca('reserva_nao_paga', $c); // RF-NOT-09
+            });
             $campanha->pedidos()->where('status', 'aguardando_pagamento')->get()
                 ->each(fn (Pedido $p) => $this->status->naoPagar($p));
 
@@ -205,7 +218,7 @@ class Reservas
                 throw new InvalidArgumentException('A nova Data Y precisa ser depois da atual e no futuro.');
             }
 
-            $campanha->forceFill(['data_y' => $novaDataY, 'status' => 'em_cobranca'])->save();
+            $campanha->forceFill(['data_y' => $novaDataY, 'status' => 'em_cobranca', 'prorrogada_em' => now()])->save();
 
             $observacao = 'Data Y prorrogada para '.$novaDataY->format('d/m/Y H:i').'.';
             $reabertas = $campanha->pedidos()->where('status', 'nao_pago')->get()
@@ -216,6 +229,11 @@ class Reservas
                 $c->forceFill(['status' => 'pendente'])->save();
                 $this->recalcular($c);
             });
+
+            // RF-NOT-07: todos que ainda podem pagar, inclusive os que voltaram de "Não pago".
+            $campanha->cobrancas()->where('status', 'pendente')->get()
+                ->filter(fn (Cobranca $c) => $c->aberta())
+                ->each(fn (Cobranca $c) => $this->emails->paraCobranca('prazo_prorrogado', $c));
 
             return $reabertas;
         });
