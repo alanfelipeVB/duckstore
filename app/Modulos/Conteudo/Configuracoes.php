@@ -4,6 +4,7 @@ namespace App\Modulos\Conteudo;
 
 use App\Models\Configuracao;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * Leitura e gravação das configurações editáveis no painel, com cache e valores padrão.
@@ -24,10 +25,24 @@ class Configuracoes
         'retirada_horario' => null,
         'parcelas_maximo' => 6,
         'parcela_minima_centavos' => 2000,
+        // Pagamentos (M8): simulador só funciona fora de produção.
+        'pagamento_ambiente' => 'simulador',
+        'pagamento_pix_ativo' => true,
+        'pagamento_cartao_ativo' => true,
+        'mp_teste_public_key' => null,
+        'mp_producao_public_key' => null,
+        'troca_prazo_dias' => 7,
     ];
+
+    /** Configurações guardadas criptografadas (APP_KEY) e ocultas na auditoria. */
+    public const SECRETAS = ['mp_teste_access_token', 'mp_producao_access_token', 'mp_webhook_segredo'];
 
     public function get(string $chave, mixed $padrao = null): mixed
     {
+        if (in_array($chave, self::SECRETAS, true)) {
+            throw new \LogicException("Use segredo('{$chave}') para ler configurações secretas.");
+        }
+
         $valores = Cache::rememberForever(self::CACHE, fn () => Configuracao::query()->pluck('valor', 'chave')->all());
 
         return $valores[$chave] ?? $padrao ?? self::PADROES[$chave] ?? null;
@@ -41,6 +56,10 @@ class Configuracoes
     public function salvar(array $valores): void
     {
         foreach ($valores as $chave => $valor) {
+            if (in_array($chave, self::SECRETAS, true)) {
+                throw new \LogicException("Use salvarSegredo('{$chave}') para gravar configurações secretas.");
+            }
+
             $configuracao = Configuracao::firstOrNew(['chave' => $chave]);
 
             if ($configuracao->exists && $configuracao->valor === $valor) {
@@ -52,5 +71,39 @@ class Configuracoes
         }
 
         Cache::forget(self::CACHE);
+    }
+
+    /** Valor secreto descriptografado, ou null se não houver. */
+    public function segredo(string $chave): ?string
+    {
+        $cifrado = Configuracao::query()->where('chave', $chave)->first()?->valor;
+
+        return is_string($cifrado) && $cifrado !== '' ? Crypt::decryptString($cifrado) : null;
+    }
+
+    public function temSegredo(string $chave): bool
+    {
+        return $this->segredo($chave) !== null;
+    }
+
+    /** Grava criptografado; vazio apaga o segredo. */
+    public function salvarSegredo(string $chave, ?string $valor): void
+    {
+        if (! in_array($chave, self::SECRETAS, true)) {
+            throw new \LogicException("{$chave} não é uma configuração secreta.");
+        }
+
+        $valor = $valor !== null ? trim($valor) : null;
+
+        if ($valor === null || $valor === '') {
+            Configuracao::query()->where('chave', $chave)->first()?->delete();
+
+            return;
+        }
+
+        $configuracao = Configuracao::firstOrNew(['chave' => $chave]);
+        $configuracao->criptografado = true;
+        $configuracao->valor = Crypt::encryptString($valor);
+        $configuracao->save();
     }
 }
