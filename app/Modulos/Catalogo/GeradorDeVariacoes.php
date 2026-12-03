@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  * Cria as variações de um produto a partir das listas de tamanhos, cores e modelos (todas as combinações).
  *
  * Ao gerar de novo, preserva o que já existe (preço próprio, ativo/inativo, estoque).
- * Combinações que saíram das listas são excluídas; se tiverem estoque, só são desativadas.
+ * Combinações que saíram das listas são excluídas; se tiverem estoque ou movimentações, só são desativadas.
  */
 class GeradorDeVariacoes
 {
@@ -62,7 +62,8 @@ class GeradorDeVariacoes
                     continue;
                 }
 
-                if ($variacao->estoque_fisico > 0) {
+                // Com estoque ou histórico de movimentações, a variação não pode sumir: só é desativada.
+                if ($variacao->estoque_fisico > 0 || $variacao->movimentacoes()->exists()) {
                     if ($variacao->ativo) {
                         $variacao->update(['ativo' => false]);
                         $resultado['desativadas']++;

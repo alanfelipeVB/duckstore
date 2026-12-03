@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\Auditavel;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Combinação de tamanho, cor e modelo de um produto (texto vazio = não se aplica).
@@ -39,6 +40,11 @@ class Variacao extends Model
     public function produto(): BelongsTo
     {
         return $this->belongsTo(Produto::class)->withTrashed();
+    }
+
+    public function movimentacoes(): HasMany
+    {
+        return $this->hasMany(MovimentacaoEstoque::class);
     }
 
     public function precoFinal(): int

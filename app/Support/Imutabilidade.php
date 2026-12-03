@@ -16,7 +16,7 @@ use Throwable;
 class Imutabilidade
 {
     /** Tabelas totalmente imutáveis: nem UPDATE nem DELETE. */
-    public const TABELAS = ['auditoria'];
+    public const TABELAS = ['auditoria', 'movimentacoes_estoque'];
 
     public static function criarGatilhos(string $tabela): bool
     {

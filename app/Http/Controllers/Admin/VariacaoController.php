@@ -49,7 +49,7 @@ class VariacaoController extends Controller
         $resultado = $this->gerador->gerar($produto, $tamanhos, $cores, $modelos);
 
         $mensagem = "Variações atualizadas: {$resultado['criadas']} nova(s), {$resultado['removidas']} removida(s)";
-        $mensagem .= $resultado['desativadas'] ? ", {$resultado['desativadas']} desativada(s) por ainda ter estoque." : '.';
+        $mensagem .= $resultado['desativadas'] ? ", {$resultado['desativadas']} desativada(s) por ter estoque ou histórico." : '.';
 
         return redirect()->to(route('admin.produtos.edit', $produto).'#variacoes')->with('sucesso', $mensagem);
     }
