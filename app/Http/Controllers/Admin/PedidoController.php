@@ -50,7 +50,8 @@ class PedidoController extends Controller
 
     public function show(Pedido $pedido, ConfiguracaoPagamento $configuracao): View
     {
-        $pedido->load(['itensPrincipais.pecas', 'cupom', 'historico.usuario', 'entreguePor', 'cobranca.pagamentos' => fn ($q) => $q->latest('id')]);
+        $pedido->load(['itensPrincipais.pecas', 'cupom', 'historico.usuario', 'entreguePor', 'criadoPor', 'cobranca.campanha',
+            'cobranca.pagamentos' => fn ($q) => $q->with('registradoPor')->latest('id')]);
 
         return view('admin.pedidos.show', [
             'pedido' => $pedido,

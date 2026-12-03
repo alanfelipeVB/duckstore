@@ -9,6 +9,7 @@
         <a href="{{ route('admin.pedidos.index') }}" class="text-sm font-semibold text-vinho-700 hover:underline">← Pedidos</a>
         <span class="selo bg-zinc-200 text-zinc-800">{{ $pedido->rotuloStatus() }}</span>
         @if ($pedido->teste) <span class="selo bg-amber-100 text-amber-900">Pedido de teste</span> @endif
+        @if ($pedido->canal === 'manual') <span class="selo bg-sky-100 text-sky-900">Registrado no painel{{ $pedido->criadoPor ? ' por '.$pedido->criadoPor->nome : '' }}</span> @endif
         @if ($pedido->campanha) <a href="{{ route('admin.campanhas.edit', $pedido->campanha) }}" class="selo bg-vinho-100 text-vinho-800 hover:underline">Encomenda · {{ $pedido->campanha->nome }}</a> @endif
         @if ($pedido->cobranca) <a href="{{ route('loja.pagamento', $pedido->cobranca) }}" target="_blank" class="text-sm font-semibold text-vinho-700 hover:underline">Página do cliente ↗</a> @endif
     </div>
@@ -29,9 +30,18 @@
         <section class="cartao space-y-1 p-5 text-sm">
             <h2 class="mb-2 font-semibold">Cliente</h2>
             <p class="font-medium">{{ $pedido->cliente_nome }}</p>
-            <p><a href="mailto:{{ $pedido->cliente_email }}" class="text-vinho-700 hover:underline">{{ $pedido->cliente_email }}</a></p>
+            @if ($pedido->cliente_email)
+                <p><a href="mailto:{{ $pedido->cliente_email }}" class="text-vinho-700 hover:underline">{{ $pedido->cliente_email }}</a></p>
+            @else
+                <p class="text-zinc-500">Sem e-mail (não recebe e-mails)</p>
+            @endif
             @if ($pedido->cliente_whatsapp) <p>WhatsApp: {{ $pedido->cliente_whatsapp }}</p> @endif
-            <p class="text-zinc-600">{{ $pedido->cliente_curso }} · {{ $pedido->cliente_periodo }}</p>
+            @if ($pedido->cliente_curso || $pedido->cliente_periodo)
+                <p class="text-zinc-600">{{ $pedido->cliente_curso }} · {{ $pedido->cliente_periodo }}</p>
+            @endif
+            @if ($pedido->desconto_manual_centavos > 0)
+                <p class="pt-2 text-xs text-zinc-600">Desconto manual de {{ Dinheiro::formatar($pedido->desconto_manual_centavos) }}: {{ $pedido->justificativa_desconto }}</p>
+            @endif
             <p class="pt-2 text-xs text-zinc-500">Pedido feito em {{ $pedido->created_at->format('d/m/Y H:i') }}{{ $pedido->pago_em ? ' · pago em '.$pedido->pago_em->format('d/m/Y H:i') : '' }}</p>
         </section>
 
@@ -40,7 +50,14 @@
             @forelse ($pedido->cobranca?->pagamentos ?? [] as $pagamento)
                 <div class="flex flex-wrap justify-between gap-2 border-b border-zinc-100 py-2 text-sm last:border-0">
                     <span>{{ $pagamento->rotuloMetodo() }}{{ $pagamento->parcelas > 1 ? " em {$pagamento->parcelas}x" : '' }}
-                        <span class="text-xs text-zinc-500">· {{ $pagamento->origem === 'simulador' ? 'simulador' : 'Mercado Pago' }} · {{ $pagamento->created_at->format('d/m H:i') }}</span>
+                        @if ($pagamento->ehManual())
+                            <span class="text-xs text-zinc-500">· registro manual{{ $pagamento->registradoPor ? ' por '.$pagamento->registradoPor->nome : '' }} · pago em {{ $pagamento->pago_em?->format('d/m/Y') }}</span>
+                            @if ($pagamento->comprovante)
+                                <a href="{{ route('admin.pagamentos.comprovante', $pagamento) }}" target="_blank" class="block text-xs font-semibold text-vinho-700 hover:underline">Ver comprovante ↗</a>
+                            @endif
+                        @else
+                            <span class="text-xs text-zinc-500">· {{ $pagamento->origem === 'simulador' ? 'simulador' : 'Mercado Pago' }} · {{ $pagamento->created_at->format('d/m H:i') }}</span>
+                        @endif
                         @if ($pagamento->motivo_recusa) <span class="block text-xs text-red-700">{{ $pagamento->motivo_recusa }}</span> @endif
                     </span>
                     <span class="text-right">{{ Dinheiro::formatar($pagamento->valor_bruto_centavos) }}
@@ -90,6 +107,45 @@
             @else
                 <button name="acao" value="pronto_retirada" class="btn btn-primario">Marcar “Pronto para retirada”</button>
             @endif
+        </form>
+    @endif
+
+    @php
+        $cobranca = $pedido->cobranca;
+        $pagavelManual = $pedido->tipo === 'encomenda' && $cobranca !== null && in_array($cobranca->status, ['pendente', 'nao_paga'], true)
+            && $cobranca->valor_centavos > 0 && in_array($cobranca->campanha?->status, ['em_cobranca', 'encerrada', 'em_producao', 'pronta_retirada'], true);
+    @endphp
+    @if ($pagavelManual)
+        @php $codigos = $cobranca->pedidos()->whereIn('status', [...Pedido::RESERVAS_VALENDO, 'nao_pago'])->orderBy('id')->pluck('codigo'); @endphp
+        <form method="POST" action="{{ route('admin.pedidos.pagamento-manual', $pedido) }}" enctype="multipart/form-data" class="cartao mt-4 max-w-xl space-y-3 p-5"
+              onsubmit="return confirm('Registrar o pagamento de {{ Dinheiro::formatar($cobranca->valor_centavos) }}? As reservas ficam pagas.')">
+            @csrf
+            <h2 class="font-semibold">Registrar pagamento manual</h2>
+            <p class="text-sm text-zinc-600">Quando o cliente pagou direto à atlética. Vale pelo total da cobrança:
+                <strong>{{ Dinheiro::formatar($cobranca->valor_centavos) }}</strong> ({{ $codigos->implode(', ') }}).
+                @if ($cobranca->status === 'nao_paga') A Data Y já passou: confira se ainda entra na produção. @endif
+            </p>
+            @error('pagamento_manual') <p class="text-sm text-red-700" role="alert">{{ $message }}</p> @enderror
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label for="campo-metodo" class="rotulo">Forma de pagamento</label>
+                    <select id="campo-metodo" name="metodo" required class="campo @error('metodo') campo-erro @enderror">
+                        <option value="">Escolha…</option>
+                        @foreach (Pagamento::METODOS_MANUAIS as $chave)
+                            <option value="{{ $chave }}" @selected(old('metodo') === $chave)>{{ Pagamento::METODOS[$chave] }}</option>
+                        @endforeach
+                    </select>
+                    @error('metodo') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                </div>
+                <x-campo nome="pago_em" rotulo="Data do pagamento" tipo="date" :valor="now()->toDateString()" :max="now()->toDateString()" required />
+            </div>
+            <div>
+                <label for="campo-comprovante" class="rotulo">Comprovante (opcional)</label>
+                <input id="campo-comprovante" name="comprovante" type="file" accept=".jpg,.jpeg,.png,.pdf" class="campo">
+                <p class="mt-1 text-xs text-zinc-500">JPG, PNG ou PDF, até 5 MB. Só admins veem.</p>
+                @error('comprovante') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+            </div>
+            <button type="submit" class="btn btn-primario">Registrar pagamento</button>
         </form>
     @endif
 

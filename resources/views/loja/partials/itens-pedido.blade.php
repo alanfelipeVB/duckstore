@@ -21,5 +21,8 @@
     @if ($pedido->desconto_cupom_centavos > 0)
         <div class="flex justify-between text-emerald-700"><dt>Cupom {{ $pedido->cupom?->codigo }}</dt><dd>− {{ Dinheiro::formatar($pedido->desconto_cupom_centavos) }}</dd></div>
     @endif
+    @if ($pedido->desconto_manual_centavos > 0)
+        <div class="flex justify-between text-emerald-700"><dt>Desconto</dt><dd>− {{ Dinheiro::formatar($pedido->desconto_manual_centavos) }}</dd></div>
+    @endif
     <div class="flex justify-between text-base font-bold"><dt>Total</dt><dd class="text-vinho-800">{{ Dinheiro::formatar($pedido->total_centavos) }}</dd></div>
 </dl>

@@ -14,6 +14,7 @@ use App\Http\Controllers\Admin\EstoqueController;
 use App\Http\Controllers\Admin\ImagemProdutoController;
 use App\Http\Controllers\Admin\LojaController;
 use App\Http\Controllers\Admin\MinhaContaController;
+use App\Http\Controllers\Admin\PagamentoManualController;
 use App\Http\Controllers\Admin\PaginaController;
 use App\Http\Controllers\Admin\ParcelamentoController;
 use App\Http\Controllers\Admin\PedidoController;
@@ -23,6 +24,7 @@ use App\Http\Controllers\Admin\RetiradaController;
 use App\Http\Controllers\Admin\SenhaController;
 use App\Http\Controllers\Admin\TabelaMedidasController;
 use App\Http\Controllers\Admin\VariacaoController;
+use App\Http\Controllers\Admin\VendaManualController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\LojaController as LojaPublicaController;
 use App\Http\Controllers\PagamentoController;
@@ -156,6 +158,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('retirada', [RetiradaController::class, 'index'])->name('retirada.index');
         Route::patch('pedidos/{pedido}/retirar', [RetiradaController::class, 'retirar'])->name('pedidos.retirar');
         Route::patch('pedidos/{pedido}/avancar', [PedidoController::class, 'avancar'])->name('pedidos.avancar');
+        Route::get('vendas/nova', [VendaManualController::class, 'create'])->name('vendas.create');
+        Route::post('vendas', [VendaManualController::class, 'store'])->name('vendas.store');
+        Route::post('pedidos/{pedido}/pagamento-manual', [PagamentoManualController::class, 'store'])->name('pedidos.pagamento-manual');
+        Route::get('pagamentos/{pagamento}/comprovante', [PagamentoManualController::class, 'comprovante'])->name('pagamentos.comprovante');
         Route::get('parcelamento', [ParcelamentoController::class, 'edit'])->name('parcelamento.edit');
         Route::put('parcelamento', [ParcelamentoController::class, 'update'])->name('parcelamento.update');
 

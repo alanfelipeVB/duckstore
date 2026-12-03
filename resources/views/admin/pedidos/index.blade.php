@@ -23,6 +23,7 @@
             <input type="checkbox" name="atencao" value="1" class="accent-vinho-700" @checked(request()->boolean('atencao'))> Precisa de atenção
         </label>
         <button type="submit" class="btn btn-secundario">Filtrar</button>
+        <a href="{{ route('admin.vendas.create') }}" class="btn btn-primario ml-auto">Venda manual</a>
     </form>
 
     @if ($pedidos->isEmpty())

@@ -52,6 +52,75 @@ export function simuladorParcelas({ maximo, minima, percentuais }) {
     };
 }
 
+/*
+ * Venda manual (RF-MAN-01/02): monta os itens no formato do carrinho da loja. O total aqui é só uma
+ * prévia (sem cupom); preço, estoque, cupom e personalização são conferidos no servidor ao salvar.
+ */
+export function vendaManual({ produtos, campanhas, inicial }) {
+    const linhaNova = (p) => ({
+        produto_id: p.id,
+        variacao_id: p.variacoes.length === 1 ? p.variacoes[0].id : '',
+        pecas: p.pecas.map((peca) => (peca.variacoes.length === 1 ? peca.variacoes[0].id : '')),
+        quantidade: 1,
+        personalizacao: {},
+    });
+
+    return {
+        produtos,
+        campanhas,
+        tipo: inicial.tipo ?? 'estoque',
+        campanhaId: inicial.campanha_id ?? campanhas[0]?.id ?? null,
+        linhas: Array.isArray(inicial.linhas) ? inicial.linhas : [],
+        escolhido: '',
+        jaPago: Boolean(inicial.ja_pago),
+        descontoTexto: inicial.desconto ?? '',
+
+        get disponiveis() {
+            return this.produtos.filter((p) => p.tipo === this.tipo && (this.tipo === 'estoque' || p.campanha_id == this.campanhaId));
+        },
+        get campanha() {
+            return this.campanhas.find((c) => c.id == this.campanhaId) ?? null;
+        },
+        produto(id) {
+            return this.produtos.find((p) => p.id == id) ?? null;
+        },
+        adicionar() {
+            const p = this.produto(this.escolhido);
+            if (p) this.linhas.push(linhaNova(p));
+            this.escolhido = '';
+        },
+        remover(i) {
+            this.linhas.splice(i, 1);
+        },
+        recomecar() {
+            this.linhas = [];
+            this.jaPago = false;
+        },
+        unitario(linha) {
+            const p = this.produto(linha.produto_id);
+            if (!p) return 0;
+            let preco = p.eh_kit ? p.preco : (p.variacoes.find((v) => v.id == linha.variacao_id)?.preco ?? p.preco);
+            if (p.acrescimo && Object.values(linha.personalizacao).some((v) => String(v ?? '').trim() !== '')) preco += p.acrescimo;
+            return preco;
+        },
+        get subtotal() {
+            return this.linhas.reduce((soma, l) => soma + this.unitario(l) * (parseInt(l.quantidade, 10) || 0), 0);
+        },
+        get desconto() {
+            return centavos(this.descontoTexto) ?? 0;
+        },
+        get total() {
+            return Math.max(0, this.subtotal - this.desconto);
+        },
+        get json() {
+            return JSON.stringify(this.linhas.map((l) => ({ ...l, quantidade: parseInt(l.quantidade, 10) || 1 })));
+        },
+
+        reais,
+    };
+}
+
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('simuladorParcelas', simuladorParcelas);
+    window.Alpine.data('vendaManual', vendaManual);
 });
