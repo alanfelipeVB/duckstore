@@ -45,6 +45,9 @@ class Auditoria extends Model
         'campanha_prorrogada' => 'Data Y prorrogada',
         'campanha_producao' => 'Produção da campanha (em lote)',
         'pedido_atencao_resolvida' => 'Alerta de pedido resolvido',
+        'venda_manual' => 'Venda manual',
+        'reserva_manual' => 'Reserva manual',
+        'pagamento_manual' => 'Pagamento manual',
     ];
 
     /** Nome legível de cada tipo de entidade. */

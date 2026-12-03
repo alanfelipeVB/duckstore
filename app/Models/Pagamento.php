@@ -31,7 +31,19 @@ class Pagamento extends Model
         'contestado' => 'Contestado',
     ];
 
-    public const METODOS = ['pix' => 'PIX', 'cartao' => 'Cartão de crédito'];
+    public const METODOS = [
+        'pix' => 'PIX',
+        'cartao' => 'Cartão de crédito',
+        'dinheiro' => 'Dinheiro',
+        'maquininha' => 'Maquininha',
+        'outro' => 'Outro',
+    ];
+
+    /** Formas aceitas em venda e pagamento manuais (RN-58). */
+    public const METODOS_MANUAIS = ['pix', 'dinheiro', 'maquininha', 'outro'];
+
+    /** Comprovantes ficam no disco privado (storage/app/private): só admins abrem, pelo painel. */
+    public const DISCO_COMPROVANTES = 'local';
 
     protected $fillable = [
         'cobranca_id', 'origem', 'metodo', 'mp_pagamento_id', 'status', 'motivo_recusa', 'parcelas',
@@ -59,6 +71,16 @@ class Pagamento extends Model
     public function cobranca(): BelongsTo
     {
         return $this->belongsTo(Cobranca::class);
+    }
+
+    public function registradoPor(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'registrado_por');
+    }
+
+    public function ehManual(): bool
+    {
+        return $this->origem === 'manual';
     }
 
     public function rotuloMetodo(): string

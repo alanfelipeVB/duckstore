@@ -83,6 +83,12 @@ class Pedido extends Model
     }
 
     /** Admin que entregou as peças. */
+    /** Admin que registrou a venda/reserva manual. */
+    public function criadoPor(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'criado_por');
+    }
+
     public function entreguePor(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'retirado_por');

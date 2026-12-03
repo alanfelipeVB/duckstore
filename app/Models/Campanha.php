@@ -116,6 +116,12 @@ class Campanha extends Model
         return $this->status === 'aberta' && now()->gte($this->reservas_abrem_em) && now()->lt($this->data_x);
     }
 
+    /** Reserva feita pelo admin (RN-31): campanha publicada, até a Data Y. */
+    public function aceitaReservaManual(): bool
+    {
+        return in_array($this->status, self::NA_LOJA, true) && now()->lt($this->data_y);
+    }
+
     public function reservasAindaNaoAbriram(): bool
     {
         return now()->lt($this->reservas_abrem_em);
