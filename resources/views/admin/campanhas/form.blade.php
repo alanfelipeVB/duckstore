@@ -4,6 +4,12 @@
     $novo = ! $campanha->exists;
     $datas = $novo || $campanha->datasEditaveis();
     $data = fn ($valor) => $valor?->format('Y-m-d\TH:i');
+    // RF-CMP-05: só para quem autorizou contato por WhatsApp no checkout e ainda pode pagar.
+    $cobrarNoWhatsApp = fn ($pedido) => $pedido->status === 'aguardando_pagamento' && $pedido->cliente?->whatsapp_autorizado && $pedido->cobranca
+        ? App\Support\WhatsApp::link($pedido->cliente_whatsapp, 'Oi, '.str($pedido->cliente_nome)->before(' ').'! Aqui é da DuckStore, da Atlética de Odontologia 🦆 '
+            .'Suas reservas da campanha '.$campanha->nome.' estão aguardando pagamento ('.Dinheiro::formatar($pedido->cobranca->valor_centavos).'), '
+            .'e o prazo vai até '.$campanha->data_y->format('d/m').' às '.$campanha->data_y->format('H\hi').'. É só pagar por este link: '.route('loja.pagamento', $pedido->cobranca))
+        : null;
 @endphp
 
 <x-layouts.admin :titulo="$novo ? 'Nova campanha' : $campanha->nome">
@@ -11,6 +17,9 @@
         <div class="mb-4 flex flex-wrap items-center gap-2">
             <a href="{{ route('admin.campanhas.index') }}" class="text-sm font-semibold text-vinho-700 hover:underline">← Campanhas</a>
             <span class="selo bg-zinc-200 text-zinc-800">{{ $campanha->rotuloStatus() }}</span>
+            @if ($campanha->precosTravados() && $campanha->status !== 'rascunho')
+                <a href="{{ route('admin.campanhas.producao', $campanha) }}" class="btn btn-secundario ml-auto">Lista de produção</a>
+            @endif
             @if ($campanha->status === 'aberta')
                 <span class="selo bg-emerald-100 text-emerald-800">{{ $campanha->reservasAbertas() ? 'Reservas abertas' : ($campanha->reservasAindaNaoAbriram() ? 'Reservas abrem em '.$campanha->reservas_abrem_em->format('d/m H:i') : 'Reservas encerradas') }}</span>
                 <a href="{{ route('loja.encomendas') }}#campanha-{{ $campanha->slug }}" target="_blank" class="text-sm font-semibold text-vinho-700 hover:underline">Ver na loja ↗</a>
@@ -177,6 +186,12 @@
                                     @if ($pedido->precisa_atencao) <span class="selo bg-red-100 text-red-800">Atenção</span> @endif
                                 </td>
                                 <td class="py-2 text-right" x-data="{ copiado: false }">
+                                    @php $whatsapp = $cobrarNoWhatsApp($pedido); @endphp
+                                    @if ($whatsapp)
+                                        <a href="{{ $whatsapp }}" target="_blank" rel="noopener" class="btn btn-secundario mb-1 whitespace-nowrap">Cobrar no WhatsApp</a>
+                                    @elseif ($pedido->status === 'aguardando_pagamento' && ! $pedido->cliente?->whatsapp_autorizado)
+                                        <span class="mb-1 block text-xs text-zinc-500">Não autorizou WhatsApp</span>
+                                    @endif
                                     @if ($pedido->cobranca)
                                         <button type="button" class="btn btn-secundario whitespace-nowrap"
                                                 @click="navigator.clipboard.writeText(@js(route('loja.pagamento', $pedido->cobranca))); copiado = true; setTimeout(() => copiado = false, 2000)"

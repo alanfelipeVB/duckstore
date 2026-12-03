@@ -74,7 +74,7 @@ class CampanhaController extends Controller
         $contadores = collect(self::FILTROS)->map(fn ($f) => (int) collect($f['status'])->sum(fn ($s) => $porStatus[$s] ?? 0));
 
         $lista = $campanha->pedidos()
-            ->with(['cobranca', 'itensPrincipais'])
+            ->with(['cobranca', 'cliente', 'itensPrincipais'])
             ->when($filtros['situacao'] ?? null, fn ($q, $s) => $q->whereIn('status', self::FILTROS[$s]['status']))
             ->when(trim($filtros['busca'] ?? '') ?: null, function ($q, $busca) {
                 $termo = '%'.str_replace(['%', '_'], ['\%', '\_'], $busca).'%';
@@ -119,7 +119,8 @@ class CampanhaController extends Controller
 
     public function update(Request $request, Campanha $campanha): RedirectResponse
     {
-        if (! in_array($campanha->status, ['rascunho', 'aberta'], true)) {
+        // Depois da Data X as datas travam, mas textos, previsão e local/horário de retirada seguem editáveis.
+        if (in_array($campanha->status, ['finalizada', 'cancelada'], true)) {
             throw ValidationException::withMessages(['nome' => 'Esta campanha não pode mais ser editada.']);
         }
 
