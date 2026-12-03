@@ -1,10 +1,10 @@
 <?php
 
+use App\Http\Middleware\GarantirAdministradorAtivo;
 use App\Models\Auditoria;
 use App\Models\Usuario;
 use App\Notifications\LinkDeSenha;
 use Illuminate\Support\Facades\Notification;
-use Illuminate\Support\Facades\Password;
 
 beforeEach(function () {
     $this->admin = Usuario::factory()->create(['nome' => 'Ana']);
@@ -87,7 +87,7 @@ it('não deixa o painel sem nenhum administrador ativo', function () {
     $this->admin->forceFill(['ativo' => false])->saveQuietly();
     $this->actingAs($this->admin->fresh()->forceFill(['ativo' => true]));
 
-    $this->withoutMiddleware(\App\Http\Middleware\GarantirAdministradorAtivo::class)
+    $this->withoutMiddleware(GarantirAdministradorAtivo::class)
         ->patch(route('admin.administradores.ativo', $bruno))
         ->assertSessionHasErrors(['ativo' => 'O painel precisa de pelo menos um administrador ativo.']);
 

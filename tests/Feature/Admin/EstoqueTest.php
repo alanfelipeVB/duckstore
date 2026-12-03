@@ -1,6 +1,7 @@
 <?php
 
 use App\Exceptions\RegistroImutavelException;
+use App\Models\Auditoria;
 use App\Models\MovimentacaoEstoque;
 use App\Models\Produto;
 use App\Models\Usuario;
@@ -105,7 +106,7 @@ it('a mudança de estoque também aparece no registro de atividades', function (
     $p = variacao(produtoComTamanhos(), 'P');
     $this->estoque->entrada($p, 4);
 
-    $registro = App\Models\Auditoria::query()->where('entidade_tipo', 'variacao')->where('entidade_id', $p->id)->latest('id')->first();
+    $registro = Auditoria::query()->where('entidade_tipo', 'variacao')->where('entidade_id', $p->id)->latest('id')->first();
     expect($registro->depois)->toBe(['estoque_fisico' => 4])->and($registro->antes)->toBe(['estoque_fisico' => 0]);
 });
 

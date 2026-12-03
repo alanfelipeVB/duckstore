@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 
 /**
  * Administrador do painel. Todos têm o mesmo acesso.
@@ -18,7 +19,7 @@ use Illuminate\Notifications\Notifiable;
  * @property string $nome
  * @property string $email
  * @property bool $ativo
- * @property \Illuminate\Support\Carbon|null $ultimo_acesso_em
+ * @property Carbon|null $ultimo_acesso_em
  */
 class Usuario extends Authenticatable
 {

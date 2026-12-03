@@ -6,6 +6,7 @@ use App\Models\Concerns\Auditavel;
 use App\Models\Concerns\Ordenavel;
 use App\Support\Dinheiro;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -123,7 +124,7 @@ class Produto extends Model
     }
 
     /** Kits (não excluídos) que usam este produto como peça. */
-    public function kitsQueUsam(): \Illuminate\Database\Eloquent\Collection
+    public function kitsQueUsam(): Collection
     {
         return static::query()->whereHas('itensKit', fn (Builder $q) => $q->where('componente_produto_id', $this->id))->get();
     }
