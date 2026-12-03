@@ -15,19 +15,22 @@ use App\Http\Controllers\Admin\ProdutoController;
 use App\Http\Controllers\Admin\SenhaController;
 use App\Http\Controllers\Admin\TabelaMedidasController;
 use App\Http\Controllers\Admin\VariacaoController;
-use App\Http\Controllers\PrototipoController;
+use App\Http\Controllers\LojaController as LojaPublicaController;
+use App\Models\Pagina;
 use Illuminate\Support\Facades\Route;
 
-// Página provisória até a loja pública (M6).
-Route::view('/', 'loja.em-construcao')->name('loja.inicio');
-
-// Protótipo visual do M2 (fora do ar em produção; sai quando a loja real ficar pronta no M6).
-Route::prefix('prototipo')->name('prototipo.')->controller(PrototipoController::class)->group(function () {
+/*
+| Loja pública
+*/
+Route::name('loja.')->controller(LojaPublicaController::class)->group(function () {
     Route::get('/', 'inicio')->name('inicio');
+    Route::get('pronta-entrega', 'catalogo')->defaults('tipo', 'estoque')->name('pronta-entrega');
+    Route::get('encomendas', 'catalogo')->defaults('tipo', 'encomenda')->name('encomendas');
     Route::get('produto/{slug}', 'produto')->name('produto');
-    Route::get('estados', 'estados')->name('estados');
+    Route::get('carrinho', 'carrinho')->name('carrinho');
+    Route::post('carrinho/conferir', 'conferirCarrinho')->middleware('throttle:60,1')->name('carrinho.conferir');
     Route::get('equipe', 'equipe')->name('equipe');
-    Route::get('pagina/{slug}', 'pagina')->name('pagina');
+    Route::get('{pagina}', 'pagina')->whereIn('pagina', array_keys(Pagina::FIXAS))->name('pagina');
 });
 
 /*

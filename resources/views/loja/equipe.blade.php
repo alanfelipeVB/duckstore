@@ -1,6 +1,6 @@
 @php use App\Support\Imagens; @endphp
 
-<x-layouts.vitrine titulo="Equipe" prototipo>
+<x-layouts.vitrine titulo="Equipe" descricao="A diretoria da Atlética de Odontologia da Afya FIPMoc.">
     <div class="pegadas bg-vinho-700 text-white">
         <div class="mx-auto flex max-w-6xl items-center gap-6 px-4 py-10">
             <div class="flex-1">
@@ -42,8 +42,8 @@
         @empty
             <div class="flex flex-col items-center gap-3 py-10 text-center">
                 <x-loja.patao humor="perdido" class="size-32" />
-                <p class="font-semibold">A equipe ainda não foi cadastrada.</p>
-                <p class="text-sm text-zinc-600">Cadastre as diretorias e os integrantes em Painel › Equipe.</p>
+                <p class="font-semibold">A equipe ainda está se apresentando.</p>
+                <p class="text-sm text-zinc-600">Em breve você conhece quem faz a atlética por aqui.</p>
             </div>
         @endforelse
     </div>

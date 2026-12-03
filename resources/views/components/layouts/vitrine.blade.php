@@ -1,5 +1,5 @@
 {{-- Layout da loja pública (cabeçalho e rodapé). --}}
-@props(['titulo' => null, 'prototipo' => false])
+@props(['titulo' => null, 'descricao' => null, 'imagem' => null])
 
 @php
     $config = app(App\Modulos\Conteudo\Configuracoes::class);
@@ -9,12 +9,14 @@
     $email = $config->get('contato_email');
     $horario = $config->get('retirada_horario');
     $links = [
-        ['rotulo' => 'Pronta entrega', 'href' => route('prototipo.inicio').'#pronta-entrega'],
-        ['rotulo' => 'Encomendas', 'href' => route('prototipo.inicio').'#encomendas'],
-        ['rotulo' => 'Kits', 'href' => route('prototipo.inicio').'#kits'],
-        ['rotulo' => 'Equipe', 'href' => route('prototipo.equipe')],
-        ['rotulo' => 'Como funciona', 'href' => route('prototipo.pagina', 'como-funciona')],
+        ['rotulo' => 'Pronta entrega', 'href' => route('loja.pronta-entrega')],
+        ['rotulo' => 'Encomendas', 'href' => route('loja.encomendas')],
+        ['rotulo' => 'Kits', 'href' => route('loja.pronta-entrega', ['kits' => 1])],
+        ['rotulo' => 'Equipe', 'href' => route('loja.equipe')],
+        ['rotulo' => 'Como funciona', 'href' => route('loja.pagina', 'como-funciona')],
     ];
+    $descricao ??= 'A loja da Atlética de Odontologia da Afya FIPMoc: peças de pronta entrega, encomendas e kits do Patão.';
+    $imagem ??= $logo;
 @endphp
 
 <!DOCTYPE html>
@@ -23,10 +25,20 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    @if ($prototipo)
-        <meta name="robots" content="noindex, nofollow">
-    @endif
     <title>{{ $titulo ? $titulo.' · ' : '' }}DuckStore</title>
+    <meta name="description" content="{{ $descricao }}">
+    {{-- Prévia ao compartilhar o link (WhatsApp, Instagram etc.) --}}
+    <meta property="og:site_name" content="DuckStore">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:title" content="{{ $titulo ?? 'DuckStore' }}">
+    <meta property="og:description" content="{{ $descricao }}">
+    @if ($imagem)
+        <meta property="og:image" content="{{ $imagem }}">
+        <meta name="twitter:card" content="summary_large_image">
+    @endif
+    <meta name="theme-color" content="#5c1a28">
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
@@ -34,13 +46,8 @@
     <style>{!! app(App\Modulos\Conteudo\Cores::class)->css($config->get('cor_principal'), $config->get('cor_apoio')) !!}</style>
 </head>
 <body class="flex min-h-screen flex-col bg-white text-zinc-900 antialiased"
-      x-data="{ menuAberto: false, itens: 0 }" @carrinho.window="itens += $event.detail">
+      x-data="{ menuAberto: false }">
 
-    @if ($prototipo)
-        <div class="bg-zinc-900 px-4 py-1.5 text-center text-xs text-white/80">
-            Protótipo para aprovação · produtos, preços e datas são fictícios
-        </div>
-    @endif
 
     {{-- Cabeçalho --}}
     <header class="sticky top-0 z-40 border-b border-vinho-800 bg-vinho-700 text-white">
@@ -52,7 +59,7 @@
                 </svg>
             </button>
 
-            <a href="{{ route('prototipo.inicio') }}" class="flex items-center gap-2">
+            <a href="{{ route('loja.inicio') }}" class="flex items-center gap-2">
                 <span class="grid size-10 place-items-center overflow-hidden rounded-full bg-white">
                     @if ($logo)
                         <img src="{{ $logo }}" alt="" class="size-full object-contain">
@@ -69,11 +76,12 @@
                 @endforeach
             </nav>
 
-            <a href="#" class="relative ml-auto rounded-md p-2 hover:bg-white/10 md:ml-2" aria-label="Carrinho">
+            <a href="{{ route('loja.carrinho') }}" class="relative ml-auto rounded-md p-2 hover:bg-white/10 md:ml-2"
+               :aria-label="'Carrinho' + ($store.carrinho.quantidade ? ', ' + $store.carrinho.quantidade + ' item(ns)' : '')" aria-label="Carrinho">
                 <svg class="size-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2M10 21a1 1 0 1 0 0-2 1 1 0 0 0 0 2Zm8 0a1 1 0 1 0 0-2 1 1 0 0 0 0 2Z" />
                 </svg>
-                <span x-show="itens > 0" x-cloak x-text="itens"
+                <span x-show="$store.carrinho.quantidade > 0" x-cloak x-text="$store.carrinho.quantidade"
                       class="absolute -top-0.5 -right-0.5 grid size-5 place-items-center rounded-full bg-(--apoio) text-xs font-bold text-(--apoio-texto)"></span>
             </a>
         </div>
@@ -109,9 +117,9 @@
             <div>
                 <h2 class="titulo text-xl text-white">Ajuda</h2>
                 <ul class="mt-2 space-y-1.5 text-sm">
-                    <li><a href="{{ route('prototipo.pagina', 'como-funciona') }}" class="hover:text-white">Como funciona</a></li>
-                    <li><a href="{{ route('prototipo.pagina', 'termos') }}" class="hover:text-white">Termos e trocas</a></li>
-                    <li><a href="{{ route('prototipo.pagina', 'privacidade') }}" class="hover:text-white">Privacidade</a></li>
+                    <li><a href="{{ route('loja.pagina', 'como-funciona') }}" class="hover:text-white">Como funciona</a></li>
+                    <li><a href="{{ route('loja.pagina', 'termos') }}" class="hover:text-white">Termos e trocas</a></li>
+                    <li><a href="{{ route('loja.pagina', 'privacidade') }}" class="hover:text-white">Privacidade</a></li>
                 </ul>
             </div>
             <div>

@@ -1,4 +1,4 @@
-<x-layouts.vitrine :titulo="$pagina->titulo" prototipo>
+<x-layouts.vitrine :titulo="$pagina->titulo">
     <div class="pegadas bg-vinho-700 text-white">
         <div class="mx-auto max-w-3xl px-4 py-10">
             <h1 class="titulo text-5xl sm:text-6xl">{{ $pagina->titulo }}</h1>
