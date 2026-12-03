@@ -89,7 +89,7 @@
                         <button type="button" @click="cores.push({ nome: '', hex: '#741f35' })" class="btn btn-secundario mt-2">+ Cor</button>
                     </div>
                     <button type="submit" class="btn btn-primario"
-                            onclick="return confirm('Gerar as combinações? Combinações que saírem das listas serão removidas (ou desativadas, se tiverem estoque).')">Gerar combinações</button>
+                            onclick="return confirm('Gerar as combinações? Combinações que saírem das listas serão removidas (ou desativadas, se tiverem estoque ou histórico).')">Gerar combinações</button>
                 </form>
 
                 <form method="POST" action="{{ route('admin.produtos.variacoes.atualizar', $produto) }}" class="cartao overflow-hidden">
@@ -139,7 +139,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 p-4">
                         <p class="text-xs text-zinc-500">
                             Preço vazio = preço do produto ({{ Dinheiro::formatar($produto->preco_centavos) }}).
-                            @unless ($produto->ehEncomenda()) A quantidade em estoque muda pelas movimentações de estoque. @endunless
+                            @unless ($produto->ehEncomenda()) A quantidade muda na tela <a href="{{ route('admin.estoque.index', ['busca' => $produto->nome]) }}" class="font-semibold text-vinho-700 underline">Estoque</a>. @endunless
                         </p>
                         <button type="submit" class="btn btn-primario">Salvar variações</button>
                     </div>

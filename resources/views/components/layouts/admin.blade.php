@@ -5,6 +5,7 @@
         ['rota' => 'admin.painel', 'ativo' => 'admin.painel', 'rotulo' => 'Início'],
         ['rota' => 'admin.produtos.index', 'ativo' => 'admin.produtos.*', 'rotulo' => 'Produtos', 'grupo' => 'Catálogo'],
         ['rota' => 'admin.categorias.index', 'ativo' => 'admin.categorias.*', 'rotulo' => 'Categorias'],
+        ['rota' => 'admin.estoque.index', 'ativo' => 'admin.estoque.*', 'rotulo' => 'Estoque', 'contador' => app(App\Modulos\Estoque\Estoque::class)->consultaEmAlerta()->count(), 'contador_rotulo' => 'variação(ões) com estoque baixo ou esgotado'],
         ['rota' => 'admin.medidas.index', 'ativo' => 'admin.medidas.*', 'rotulo' => 'Tabelas de medidas'],
         ['rota' => 'admin.loja.edit', 'ativo' => 'admin.loja.*', 'rotulo' => 'Aparência e contatos', 'grupo' => 'Loja'],
         ['rota' => 'admin.banners.index', 'ativo' => 'admin.banners.*', 'rotulo' => 'Banners'],
@@ -61,7 +62,14 @@
                         <li>
                             <a href="{{ route($item['rota']) }}" @if ($atual) aria-current="page" @endif
                                class="block rounded-lg px-3 py-2.5 text-sm font-medium {{ $atual ? 'bg-white/15 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white' }}">
-                                {{ $item['rotulo'] }}
+                                <span class="flex items-center justify-between gap-2">
+                                    {{ $item['rotulo'] }}
+                                    @if (! empty($item['contador']))
+                                        <span class="rounded-full bg-[#e0b354] px-2 py-0.5 text-xs font-bold text-[#3b2606]" title="{{ $item['contador'] }} {{ $item['contador_rotulo'] }}">
+                                            {{ $item['contador'] }}<span class="sr-only"> {{ $item['contador_rotulo'] }}</span>
+                                        </span>
+                                    @endif
+                                </span>
                             </a>
                         </li>
                     @endforeach

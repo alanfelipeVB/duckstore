@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\AutenticacaoController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\CategoriaController;
 use App\Http\Controllers\Admin\EquipeController;
+use App\Http\Controllers\Admin\EstoqueController;
 use App\Http\Controllers\Admin\ImagemProdutoController;
 use App\Http\Controllers\Admin\LojaController;
 use App\Http\Controllers\Admin\MinhaContaController;
@@ -112,5 +113,11 @@ Route::prefix('admin')->name('admin.')->group(function () {
             Route::patch('fotos/{imagem}/mover', [ImagemProdutoController::class, 'mover'])->name('fotos.mover');
             Route::delete('fotos/{imagem}', [ImagemProdutoController::class, 'destroy'])->name('fotos.destroy');
         });
+
+        // Estoque (M5)
+        Route::get('estoque', [EstoqueController::class, 'index'])->name('estoque.index');
+        Route::post('estoque/produtos/{produto}/lote', [EstoqueController::class, 'lote'])->name('estoque.lote');
+        Route::get('estoque/produtos/{produto}/historico', [EstoqueController::class, 'historico'])->name('estoque.historico');
+        Route::post('estoque/variacoes/{variacao}', [EstoqueController::class, 'movimentar'])->name('estoque.movimentar');
     });
 });
