@@ -56,7 +56,7 @@ it('mostra na loja só banners ativos e dentro do período', function () {
     expect(Banner::visiveis()->pluck('titulo')->all())->toBe(['No ar'])
         ->and($noAr->situacao())->toBe('No ar');
 
-    $this->get('/prototipo')->assertSee('alt="No ar"', false)->assertDontSee('alt="Agendado"', false);
+    $this->get('/')->assertSee('alt="No ar"', false)->assertDontSee('alt="Agendado"', false);
 });
 
 it('reordena banners', function () {

@@ -72,7 +72,7 @@ it('envia o logo convertido em WebP e apaga o anterior ao trocar', function () {
 it('aplica as cores escolhidas na loja', function () {
     $this->put(route('admin.loja.update'), [...$this->dados, 'cor_principal' => '#1d4ed8']);
 
-    $this->get('/prototipo')->assertSee('--color-vinho-700: #1d4ed8;', false)
+    $this->get('/')->assertSee('--color-vinho-700: #1d4ed8;', false)
         ->assertSee('Sala da atlética, bloco B')
         ->assertSee('https://instagram.com/atleticaodonto', false);
 });

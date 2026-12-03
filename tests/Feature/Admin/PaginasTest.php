@@ -28,7 +28,7 @@ it('salva o texto, registra quem alterou e mostra na loja', function () {
     expect($pagina->fresh()->atualizado_por)->toBe($this->admin->id)
         ->and(Auditoria::where('entidade_tipo', 'pagina')->where('acao', 'alterado')->exists())->toBeTrue();
 
-    $this->get(route('prototipo.pagina', 'termos'))->assertSee('<h2>Trocas</h2>', false)->assertSee('<strong>tamanho</strong>', false);
+    $this->get(route('loja.pagina', 'termos'))->assertSee('<h2>Trocas</h2>', false)->assertSee('<strong>tamanho</strong>', false);
 });
 
 it('descarta HTML e links perigosos do texto', function () {
@@ -44,5 +44,5 @@ it('abre a edição pelo link mesmo antes de visitar a lista', function () {
 
 it('não aceita página que não seja uma das três fixas', function () {
     $this->get('/admin/paginas/qualquer')->assertNotFound();
-    $this->get(route('prototipo.pagina', 'qualquer'))->assertNotFound();
+    $this->get('/qualquer')->assertNotFound();
 });

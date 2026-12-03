@@ -68,7 +68,7 @@ it('mostra na loja só integrantes ativos', function () {
     Integrante::create(['diretoria_id' => $diretoria->id, 'nome' => 'Ana Visível', 'cargo' => 'Presidente']);
     Integrante::create(['diretoria_id' => $diretoria->id, 'nome' => 'Bia Oculta', 'cargo' => 'Vice', 'ativo' => false]);
 
-    $this->get(route('prototipo.equipe'))->assertOk()->assertSee('Ana Visível')->assertDontSee('Bia Oculta');
+    $this->get(route('loja.equipe'))->assertOk()->assertSee('Ana Visível')->assertDontSee('Bia Oculta');
 });
 
 it('remove integrante e a foto', function () {

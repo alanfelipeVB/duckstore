@@ -1,6 +1,6 @@
 <?php
 
-it('exibe a página provisória da loja', function () {
+it('exibe a página inicial da loja', function () {
     $this->get('/')
         ->assertOk()
         ->assertSee('DuckStore')
