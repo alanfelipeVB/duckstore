@@ -52,6 +52,11 @@
             @endforelse
         </section>
 
+        <section class="cartao p-5 lg:col-span-2">
+            <h2 class="mb-3 font-semibold">E-mails</h2>
+            @include('admin.emails.partials.lista', ['envios' => $emails])
+        </section>
+
         <section class="cartao p-5 text-sm">
             <h2 class="mb-3 font-semibold">Histórico</h2>
             <ol class="space-y-2">

@@ -12,6 +12,7 @@
         ['rota' => 'admin.cupons.index', 'ativo' => 'admin.cupons.*', 'rotulo' => 'Cupons'],
         ['rota' => 'admin.parcelamento.edit', 'ativo' => 'admin.parcelamento.*', 'rotulo' => 'Parcelamento'],
         ['rota' => 'admin.pagamentos.edit', 'ativo' => 'admin.pagamentos.*', 'rotulo' => 'Pagamentos'],
+        ['rota' => 'admin.emails.index', 'ativo' => 'admin.emails.*', 'rotulo' => 'E-mails', 'contador' => App\Models\Email::query()->where('status', 'falhou')->count(), 'contador_rotulo' => 'e-mail(s) que falharam'],
         ['rota' => 'admin.loja.edit', 'ativo' => 'admin.loja.*', 'rotulo' => 'Aparência e contatos', 'grupo' => 'Loja'],
         ['rota' => 'admin.banners.index', 'ativo' => 'admin.banners.*', 'rotulo' => 'Banners'],
         ['rota' => 'admin.paginas.index', 'ativo' => 'admin.paginas.*', 'rotulo' => 'Páginas'],

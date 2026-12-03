@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
+use App\Models\Email;
 use App\Models\Pagamento;
 use App\Models\Pedido;
 use App\Modulos\Pagamentos\ConfiguracaoPagamento;
@@ -52,6 +53,11 @@ class PedidoController extends Controller
 
         return view('admin.pedidos.show', [
             'pedido' => $pedido,
+            // E-mails do pedido e os da cobrança dele (encomenda: link, lembretes...), RF-PED-02.
+            'emails' => Email::query()
+                ->where('pedido_id', $pedido->id)
+                ->when($pedido->cobranca_id, fn ($q, $id) => $q->orWhere(fn ($q) => $q->where('cobranca_id', $id)->whereNull('pedido_id')))
+                ->latest('id')->get(),
             'simulavel' => $configuracao->simuladorPermitido() ? $this->pagamentoSimulavel($pedido) : null,
         ]);
     }
