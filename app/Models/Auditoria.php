@@ -58,6 +58,8 @@ class Auditoria extends Model
         'imagem_produto' => 'Foto de produto',
         'campo_personalizacao' => 'Campo de personalização',
         'item_kit' => 'Peça de kit',
+        'cupom' => 'Cupom',
+        'tabela_juros' => 'Juros do parcelamento',
     ];
 
     protected function casts(): array

@@ -6,12 +6,14 @@ use App\Models\Banner;
 use App\Models\CampoPersonalizacao;
 use App\Models\Categoria;
 use App\Models\Configuracao;
+use App\Models\Cupom;
 use App\Models\Diretoria;
 use App\Models\ImagemProduto;
 use App\Models\Integrante;
 use App\Models\ItemKit;
 use App\Models\Pagina;
 use App\Models\Produto;
+use App\Models\TabelaJuros;
 use App\Models\TabelaMedidas;
 use App\Models\Usuario;
 use App\Models\Variacao;
@@ -54,6 +56,8 @@ class AppServiceProvider extends ServiceProvider
             'imagem_produto' => ImagemProduto::class,
             'campo_personalizacao' => CampoPersonalizacao::class,
             'item_kit' => ItemKit::class,
+            'cupom' => Cupom::class,
+            'tabela_juros' => TabelaJuros::class,
         ]);
     }
 }

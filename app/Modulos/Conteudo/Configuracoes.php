@@ -22,6 +22,8 @@ class Configuracoes
         'contato_email' => null,
         'retirada_local' => 'Sala da atlética',
         'retirada_horario' => null,
+        'parcelas_maximo' => 6,
+        'parcela_minima_centavos' => 2000,
     ];
 
     public function get(string $chave, mixed $padrao = null): mixed
