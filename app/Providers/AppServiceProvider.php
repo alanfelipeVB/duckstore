@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Banner;
+use App\Models\Campanha;
 use App\Models\CampoPersonalizacao;
 use App\Models\Categoria;
 use App\Models\Configuracao;
@@ -60,6 +61,7 @@ class AppServiceProvider extends ServiceProvider
             'cupom' => Cupom::class,
             'tabela_juros' => TabelaJuros::class,
             'pedido' => Pedido::class,
+            'campanha' => Campanha::class,
         ]);
     }
 }

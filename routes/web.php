@@ -4,6 +4,7 @@ use App\Http\Controllers\Admin\AdministradorController;
 use App\Http\Controllers\Admin\AuditoriaController;
 use App\Http\Controllers\Admin\AutenticacaoController;
 use App\Http\Controllers\Admin\BannerController;
+use App\Http\Controllers\Admin\CampanhaController;
 use App\Http\Controllers\Admin\CategoriaController;
 use App\Http\Controllers\Admin\ConfiguracaoPagamentoController;
 use App\Http\Controllers\Admin\CupomController;
@@ -137,6 +138,9 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('pagamentos', [ConfiguracaoPagamentoController::class, 'edit'])->name('pagamentos.edit');
         Route::put('pagamentos', [ConfiguracaoPagamentoController::class, 'update'])->name('pagamentos.update');
         Route::resource('cupons', CupomController::class)->parameters(['cupons' => 'cupom'])->except('show');
+        Route::resource('campanhas', CampanhaController::class)->except('show');
+        Route::patch('campanhas/{campanha}/publicar', [CampanhaController::class, 'publicar'])->name('campanhas.publicar');
+        Route::patch('campanhas/{campanha}/despublicar', [CampanhaController::class, 'despublicar'])->name('campanhas.despublicar');
         Route::get('parcelamento', [ParcelamentoController::class, 'edit'])->name('parcelamento.edit');
         Route::put('parcelamento', [ParcelamentoController::class, 'update'])->name('parcelamento.update');
 

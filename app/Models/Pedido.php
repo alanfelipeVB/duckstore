@@ -24,16 +24,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Pedido extends Model
 {
     public const STATUS = [
+        'reservado' => 'Reservado',
         'aguardando_pagamento' => 'Aguardando pagamento',
         'pago' => 'Pago (pronto para retirada)',
+        'em_producao' => 'Em produção',
+        'pronto_retirada' => 'Pronto para retirada',
         'retirado' => 'Retirado',
         'expirado' => 'Expirado',
+        'nao_pago' => 'Não pago',
         'cancelado' => 'Cancelado',
         'estornado' => 'Estornado',
     ];
 
     /** Status em que o cupom foi consumido (RN-47). */
-    public const PAGOS = ['pago', 'retirado'];
+    public const PAGOS = ['pago', 'em_producao', 'pronto_retirada', 'retirado'];
 
     protected $fillable = [
         'tipo', 'canal', 'cliente_id', 'cobranca_id', 'campanha_id',
@@ -98,8 +102,18 @@ class Pedido extends Model
         return $this->hasMany(HistoricoStatus::class)->orderBy('id');
     }
 
+    public function campanha(): BelongsTo
+    {
+        return $this->belongsTo(Campanha::class);
+    }
+
     public function rotuloStatus(): string
     {
+        // Encomenda paga ainda vai para produção: não está pronta para retirada.
+        if ($this->status === 'pago' && $this->tipo === 'encomenda') {
+            return 'Pago';
+        }
+
         return self::STATUS[$this->status] ?? $this->status;
     }
 

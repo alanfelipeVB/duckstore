@@ -63,6 +63,7 @@ class Auditoria extends Model
         'cupom' => 'Cupom',
         'tabela_juros' => 'Juros do parcelamento',
         'pedido' => 'Pedido',
+        'campanha' => 'Campanha',
     ];
 
     protected function casts(): array

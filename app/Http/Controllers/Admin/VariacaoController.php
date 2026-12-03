@@ -22,6 +22,9 @@ class VariacaoController extends Controller
     public function gerar(Request $request, Produto $produto): RedirectResponse
     {
         abort_if($produto->eh_kit, 404);
+        if ($this->travado($produto)) {
+            throw ValidationException::withMessages(['tamanhos' => 'A Data X da campanha passou: as variações não mudam mais.'])->errorBag('variacoes');
+        }
 
         $dados = $request->validateWithBag('variacoes', [
             'tamanhos' => ['nullable', 'string', 'max:300'],
@@ -74,13 +77,24 @@ class VariacaoController extends Controller
                 $linha = $dados['variacoes'][$variacao->id];
                 $preco = Dinheiro::paraCentavos($linha['preco'] ?? null);
 
+                $novoPreco = $preco === $produto->preco_centavos ? null : $preco;
+                if ($this->travado($produto) && $novoPreco !== $variacao->preco_centavos) {
+                    throw ValidationException::withMessages(['variacoes' => 'A Data X da campanha passou: os preços estão travados.'])->errorBag('variacoes');
+                }
+
                 $variacao->update([
-                    'preco_centavos' => $preco === $produto->preco_centavos ? null : $preco,
+                    'preco_centavos' => $novoPreco,
                     'ativo' => (bool) ($linha['ativo'] ?? false),
                 ]);
             }
         });
 
         return redirect()->to(route('admin.produtos.edit', $produto).'#variacoes')->with('sucesso', 'Variações salvas.');
+    }
+
+    /** RF-CMP-02: depois da Data X, preço e variações da encomenda não mudam. */
+    private function travado(Produto $produto): bool
+    {
+        return $produto->ehEncomenda() && (bool) $produto->campanha?->precosTravados();
     }
 }

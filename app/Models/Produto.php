@@ -39,7 +39,7 @@ class Produto extends Model
     public const TIPOS = ['estoque' => 'Pronta entrega', 'encomenda' => 'Encomenda'];
 
     protected $fillable = [
-        'tipo', 'categoria_id', 'tabela_medidas_id', 'nome', 'slug', 'descricao', 'preco_centavos',
+        'tipo', 'campanha_id', 'categoria_id', 'tabela_medidas_id', 'nome', 'slug', 'descricao', 'preco_centavos',
         'acrescimo_personalizacao_centavos', 'eh_kit', 'limite_alerta_estoque', 'ativo',
     ];
 
@@ -85,6 +85,11 @@ class Produto extends Model
     }
 
     /* ---------- Relações ---------- */
+
+    public function campanha(): BelongsTo
+    {
+        return $this->belongsTo(Campanha::class);
+    }
 
     public function categoria(): BelongsTo
     {
@@ -175,6 +180,9 @@ class Produto extends Model
         }
         if ($this->ehEncomenda() && ! $this->campanha_id) {
             $pendencias[] = 'sem campanha';
+        }
+        if ($this->ehEncomenda() && $this->eh_kit && $this->itensKit->contains(fn (ItemKit $i) => $i->componente?->campanha_id !== $this->campanha_id)) {
+            $pendencias[] = 'peças de outra campanha';
         }
 
         return $pendencias;

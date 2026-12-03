@@ -57,6 +57,11 @@ class Cobranca extends Model
         return 'token';
     }
 
+    public function campanha(): BelongsTo
+    {
+        return $this->belongsTo(Campanha::class);
+    }
+
     public function cliente(): BelongsTo
     {
         return $this->belongsTo(Cliente::class);
@@ -75,6 +80,10 @@ class Cobranca extends Model
     /** Ainda dá para pagar: pendente e dentro do prazo. */
     public function aberta(): bool
     {
+        if ($this->tipo === 'encomenda') {
+            return false; // o pagamento da encomenda abre na Data X (M9b)
+        }
+
         return $this->status === 'pendente' && ($this->expira_em === null || $this->expira_em->isFuture());
     }
 }

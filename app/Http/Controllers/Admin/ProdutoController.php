@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Campanha;
 use App\Models\CampoPersonalizacao;
 use App\Models\Categoria;
+use App\Models\ItemPedido;
 use App\Models\Produto;
 use App\Models\TabelaMedidas;
 use App\Support\Dinheiro;
@@ -55,6 +57,7 @@ class ProdutoController extends Controller
                 'limite_alerta_estoque' => 3,
             ]),
             ...$this->opcoes(),
+            ...$this->travas(null),
         ]);
     }
 
@@ -87,7 +90,8 @@ class ProdutoController extends Controller
             'componentesPossiveis' => $produto->eh_kit
                 ? Produto::query()->where('tipo', $produto->tipo)->where('eh_kit', false)->ordenados()->pluck('nome', 'id')
                 : collect(),
-            ...$this->opcoes(),
+            ...$this->opcoes($produto),
+            ...$this->travas($produto),
         ]);
     }
 
@@ -222,6 +226,7 @@ class ProdutoController extends Controller
             'tipo' => $novo ? ['required', Rule::in(array_keys(Produto::TIPOS))] : ['prohibited'],
             'eh_kit' => $novo ? ['boolean'] : ['prohibited'],
             'nome' => ['required', 'string', 'max:120'],
+            'campanha_id' => $tipo === 'encomenda' ? ['nullable', 'integer', 'exists:campanhas,id'] : ['prohibited'],
             'categoria_id' => ['nullable', 'exists:categorias,id'],
             'tabela_medidas_id' => ['nullable', 'exists:tabelas_medidas,id'],
             'descricao' => ['nullable', 'string', 'max:3000'],
@@ -253,15 +258,55 @@ class ProdutoController extends Controller
             throw ValidationException::withMessages(['preco' => 'O preço precisa ser maior que zero.']);
         }
 
+        if ($tipo === 'encomenda') {
+            $this->conferirCampanha($dados, $produto);
+        }
+
         return $dados;
     }
 
+    /** RN-06 e RF-CMP-02: campanha fixa depois da 1ª reserva; preço travado depois da Data X. */
+    private function conferirCampanha(array &$dados, ?Produto $produto): void
+    {
+        $dados['campanha_id'] = isset($dados['campanha_id']) ? (int) $dados['campanha_id'] : null;
+        $travas = $this->travas($produto);
+
+        if ($produto && $travas['campanhaTravada'] && $dados['campanha_id'] !== $produto->campanha_id) {
+            throw ValidationException::withMessages(['campanha_id' => 'Este produto já tem reservas: não pode mudar de campanha.']);
+        }
+        if ($produto && $travas['precoTravado'] && $dados['preco_centavos'] !== $produto->preco_centavos) {
+            throw ValidationException::withMessages(['preco' => 'A Data X da campanha passou: o preço está travado.']);
+        }
+
+        $mudou = $dados['campanha_id'] !== $produto?->campanha_id;
+        $nova = $dados['campanha_id'] ? Campanha::find($dados['campanha_id']) : null;
+        if ($mudou && $nova && ! $nova->datasEditaveis()) {
+            throw ValidationException::withMessages(['campanha_id' => 'Essa campanha já fechou as reservas: não recebe produtos novos.']);
+        }
+    }
+
+    /** @return array{campanhaTravada: bool, precoTravado: bool} */
+    private function travas(?Produto $produto): array
+    {
+        $comReservas = $produto?->exists && ItemPedido::query()->where('produto_id', $produto->id)->exists();
+
+        return [
+            'campanhaTravada' => (bool) ($produto?->ehEncomenda() && $comReservas),
+            'precoTravado' => (bool) ($produto?->ehEncomenda() && $produto->campanha?->precosTravados()),
+        ];
+    }
+
     /** @return array<string, mixed> */
-    private function opcoes(): array
+    private function opcoes(?Produto $produto = null): array
     {
         return [
             'categorias' => Categoria::query()->ordenados()->pluck('nome', 'id'),
             'tabelas' => TabelaMedidas::query()->orderBy('nome')->pluck('nome', 'id'),
+            // Só campanhas que ainda recebem produtos (e a atual, para não sumir do seletor).
+            'campanhas' => Campanha::query()
+                ->where(fn ($q) => $q->whereIn('status', ['rascunho', 'aberta'])->where('data_x', '>', now())
+                    ->orWhere('id', $produto?->campanha_id))
+                ->orderBy('data_x')->pluck('nome', 'id'),
         ];
     }
 }

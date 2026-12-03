@@ -6,14 +6,40 @@
         <x-campo nome="nome" rotulo="Nome" :valor="$produto->nome" required maxlength="120" placeholder="Ex.: Camiseta Oficial Patão" />
     </div>
 
+    @if ($produto->ehEncomenda())
+        {{-- Campanha (RN-06): não muda depois da primeira reserva --}}
+        <div class="sm:col-span-2">
+            <label for="campo-campanha_id" class="rotulo">Campanha</label>
+            @if ($campanhaTravada)
+                <input type="hidden" name="campanha_id" value="{{ $produto->campanha_id }}">
+                <p class="campo bg-zinc-50">{{ $produto->campanha?->nome }}</p>
+                <p class="mt-1 text-xs text-zinc-500">Já tem reservas: o produto não muda de campanha.</p>
+            @else
+                <select id="campo-campanha_id" name="campanha_id" class="campo @error('campanha_id') campo-erro @enderror">
+                    <option value="">Sem campanha (não aparece na loja)</option>
+                    @foreach ($campanhas as $id => $nome)
+                        <option value="{{ $id }}" @selected((int) old('campanha_id', $produto->campanha_id) === $id)>{{ $nome }}</option>
+                    @endforeach
+                </select>
+                @error('campanha_id') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                @if ($campanhas->isEmpty())
+                    <p class="mt-1 text-xs text-zinc-500"><a href="{{ route('admin.campanhas.create') }}" class="font-semibold text-vinho-700 underline">Crie uma campanha</a> para vender encomendas.</p>
+                @endif
+            @endif
+        </div>
+    @endif
+
     <div>
         <label for="campo-preco" class="rotulo">{{ $produto->eh_kit ? 'Preço do kit' : 'Preço' }}</label>
         <div class="relative">
             <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-sm text-zinc-500">R$</span>
             <input id="campo-preco" name="preco" inputmode="decimal" required value="{{ old('preco', Dinheiro::paraCampo($produto->preco_centavos)) }}"
-                   placeholder="59,90" class="campo pl-10 @error('preco') campo-erro @enderror">
+                   placeholder="59,90" class="campo pl-10 @error('preco') campo-erro @enderror" @readonly($precoTravado)>
         </div>
         @error('preco') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+        @if ($precoTravado)
+            <p class="mt-1 text-xs text-amber-800">A Data X da campanha passou: o preço está travado (RF-CMP-02).</p>
+        @endif
         @unless ($produto->eh_kit)
             <p class="mt-1 text-xs text-zinc-500">Variações podem ter preço próprio (ex.: GG mais caro).</p>
         @endunless
