@@ -1,0 +1,20 @@
+# Hospedagem em que a raiz do site é a própria pasta do projeto (ex.: Hostinger, public_html).
+# Só a pasta "public" pode ser acessada pelo navegador: todo pedido é encaminhado para ela,
+# então .env, código, logs e backups nunca são servidos diretamente.
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
+
+# Sem mod_rewrite, nada é servido (melhor fora do ar do que exposto).
+<IfModule !mod_rewrite.c>
+    Require all denied
+</IfModule>
+
+# Segunda barreira para arquivos sensíveis, caso o encaminhamento acima seja alterado.
+<FilesMatch "^(\.env.*|composer\.(json|lock)|package(-lock)?\.json|artisan|phpunit\.xml|vite\.config\.js|.*\.(sql|zip|log|md))$">
+    Require all denied
+</FilesMatch>
