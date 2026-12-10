@@ -10,6 +10,7 @@
         ['rota' => 'admin.pedidos.index', 'ativo' => 'admin.pedidos.*', 'rotulo' => 'Pedidos', 'grupo' => 'Vendas', 'contador' => App\Models\Pedido::query()->where('precisa_atencao', true)->count(), 'contador_rotulo' => 'pedido(s) precisando de atenção'],
         ['rota' => 'admin.retirada.index', 'ativo' => 'admin.retirada.*', 'rotulo' => 'Retirada'],
         ['rota' => 'admin.vendas.create', 'ativo' => 'admin.vendas.*', 'rotulo' => 'Venda manual'],
+        ['rota' => 'admin.relatorios.index', 'ativo' => 'admin.relatorios.*', 'rotulo' => 'Relatórios'],
         ['rota' => 'admin.reembolsos.index', 'ativo' => 'admin.reembolsos.*', 'rotulo' => 'Reembolsos', 'contador' => App\Models\Reembolso::query()->emAberto()->count(), 'contador_rotulo' => 'reembolso(s) pendente(s) ou com falha'],
         ['rota' => 'admin.campanhas.index', 'ativo' => 'admin.campanhas.*', 'rotulo' => 'Campanhas'],
         ['rota' => 'admin.cupons.index', 'ativo' => 'admin.cupons.*', 'rotulo' => 'Cupons'],

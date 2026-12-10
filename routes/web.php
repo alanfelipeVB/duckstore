@@ -17,11 +17,13 @@ use App\Http\Controllers\Admin\LojaController;
 use App\Http\Controllers\Admin\MinhaContaController;
 use App\Http\Controllers\Admin\PagamentoManualController;
 use App\Http\Controllers\Admin\PaginaController;
+use App\Http\Controllers\Admin\PainelController;
 use App\Http\Controllers\Admin\ParcelamentoController;
 use App\Http\Controllers\Admin\PedidoController;
 use App\Http\Controllers\Admin\ProducaoController;
 use App\Http\Controllers\Admin\ProdutoController;
 use App\Http\Controllers\Admin\ReembolsoController;
+use App\Http\Controllers\Admin\RelatorioController;
 use App\Http\Controllers\Admin\RetiradaController;
 use App\Http\Controllers\Admin\SenhaController;
 use App\Http\Controllers\Admin\TabelaMedidasController;
@@ -83,7 +85,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
     });
 
     Route::middleware(['auth', 'admin.ativo'])->group(function () {
-        Route::view('/', 'admin.painel')->name('painel');
+        Route::get('/', PainelController::class)->name('painel');
         Route::post('sair', [AutenticacaoController::class, 'sair'])->name('sair');
 
         Route::resource('administradores', AdministradorController::class)
@@ -169,6 +171,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('pedidos/{pedido}/estornar', [PedidoController::class, 'estornar'])->name('pedidos.estornar');
         Route::post('pedidos/{pedido}/trocas', [TrocaController::class, 'store'])->name('pedidos.trocas.store');
         Route::get('reembolsos', [ReembolsoController::class, 'index'])->name('reembolsos.index');
+        Route::get('relatorios', [RelatorioController::class, 'index'])->name('relatorios.index');
+        Route::get('relatorios/exportar/{formato}', [RelatorioController::class, 'exportar'])->name('relatorios.exportar');
         Route::patch('reembolsos/{reembolso}/concluir', [ReembolsoController::class, 'concluir'])->name('reembolsos.concluir');
         Route::patch('reembolsos/{reembolso}/tentar', [ReembolsoController::class, 'tentar'])->name('reembolsos.tentar');
         Route::get('reembolsos/{reembolso}/comprovante', [ReembolsoController::class, 'comprovante'])->name('reembolsos.comprovante');
