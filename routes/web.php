@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\AdministradorController;
 use App\Http\Controllers\Admin\AuditoriaController;
 use App\Http\Controllers\Admin\AutenticacaoController;
+use App\Http\Controllers\Admin\BackupController;
 use App\Http\Controllers\Admin\BannerController;
 use App\Http\Controllers\Admin\CampanhaController;
 use App\Http\Controllers\Admin\CategoriaController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\Admin\ProdutoController;
 use App\Http\Controllers\Admin\ReembolsoController;
 use App\Http\Controllers\Admin\RelatorioController;
 use App\Http\Controllers\Admin\RetiradaController;
+use App\Http\Controllers\Admin\SegurancaController;
 use App\Http\Controllers\Admin\SenhaController;
 use App\Http\Controllers\Admin\TabelaMedidasController;
 use App\Http\Controllers\Admin\TrocaController;
@@ -74,7 +76,7 @@ Route::post('webhooks/mercado-pago', WebhookMercadoPagoController::class)->middl
 Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware('guest')->group(function () {
         Route::get('login', [AutenticacaoController::class, 'formulario'])->name('login');
-        Route::post('login', [AutenticacaoController::class, 'entrar'])->name('login.entrar');
+        Route::post('login', [AutenticacaoController::class, 'entrar'])->middleware('throttle:20,1')->name('login.entrar');
 
         Route::get('esqueci-senha', [SenhaController::class, 'formularioEsqueci'])->name('senha.esqueci');
         Route::post('esqueci-senha', [SenhaController::class, 'enviarLink'])
@@ -172,6 +174,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('pedidos/{pedido}/trocas', [TrocaController::class, 'store'])->name('pedidos.trocas.store');
         Route::get('reembolsos', [ReembolsoController::class, 'index'])->name('reembolsos.index');
         Route::get('relatorios', [RelatorioController::class, 'index'])->name('relatorios.index');
+        Route::get('seguranca', [SegurancaController::class, 'edit'])->name('seguranca.edit');
+        Route::put('seguranca', [SegurancaController::class, 'update'])->name('seguranca.update');
+        Route::get('backups', [BackupController::class, 'index'])->name('backups.index');
+        Route::post('backups', [BackupController::class, 'gerar'])->middleware('throttle:3,10')->name('backups.gerar');
+        Route::get('backups/{disco}/{arquivo}', [BackupController::class, 'baixar'])
+            ->where('arquivo', '[A-Za-z0-9_\-\.]+\.zip')->name('backups.baixar');
         Route::get('relatorios/exportar/{formato}', [RelatorioController::class, 'exportar'])->name('relatorios.exportar');
         Route::patch('reembolsos/{reembolso}/concluir', [ReembolsoController::class, 'concluir'])->name('reembolsos.concluir');
         Route::patch('reembolsos/{reembolso}/tentar', [ReembolsoController::class, 'tentar'])->name('reembolsos.tentar');

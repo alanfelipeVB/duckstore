@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\CabecalhosDeSeguranca;
 use App\Http\Middleware\GarantirAdministradorAtivo;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => route('admin.login'));
         $middleware->redirectUsersTo(fn () => route('admin.painel'));
         $middleware->alias(['admin.ativo' => GarantirAdministradorAtivo::class]);
+        $middleware->append(CabecalhosDeSeguranca::class);
         $middleware->preventRequestForgery(except: ['webhooks/*']); // avisos do Mercado Pago, validados por assinatura
     })
     ->withExceptions(function (Exceptions $exceptions): void {

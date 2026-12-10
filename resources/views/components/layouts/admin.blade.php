@@ -23,6 +23,8 @@
         ['rota' => 'admin.equipe.index', 'ativo' => 'admin.equipe.*', 'rotulo' => 'Equipe'],
         ['rota' => 'admin.administradores.index', 'grupo' => 'Acesso', 'ativo' => 'admin.administradores.*', 'rotulo' => 'Administradores'],
         ['rota' => 'admin.atividades', 'ativo' => 'admin.atividades', 'rotulo' => 'Registro de atividades'],
+        ['rota' => 'admin.seguranca.edit', 'ativo' => 'admin.seguranca.*', 'rotulo' => 'Segurança e estatísticas'],
+        ['rota' => 'admin.backups.index', 'ativo' => 'admin.backups.*', 'rotulo' => 'Backups'],
         ['rota' => 'admin.minha-conta', 'ativo' => 'admin.minha-conta*', 'rotulo' => 'Minha conta'],
     ];
 @endphp
@@ -63,7 +65,7 @@
                     <p class="text-sm text-white/60">Painel administrativo</p>
                 </div>
 
-                <ul class="flex-1 space-y-1 px-3">
+                <ul class="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-2">
                     @foreach ($menu as $item)
                         @php $atual = request()->routeIs($item['ativo']); @endphp
                         @isset($item['grupo'])
