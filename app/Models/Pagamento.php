@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -71,6 +72,11 @@ class Pagamento extends Model
     public function cobranca(): BelongsTo
     {
         return $this->belongsTo(Cobranca::class);
+    }
+
+    public function reembolsos(): HasMany
+    {
+        return $this->hasMany(Reembolso::class);
     }
 
     public function registradoPor(): BelongsTo
