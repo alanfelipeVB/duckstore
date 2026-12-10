@@ -4,6 +4,7 @@ namespace App\Modulos\Pagamentos;
 
 use App\Models\Cobranca;
 use App\Models\Pagamento;
+use App\Models\Reembolso;
 use App\Modulos\Notificacoes\Emails;
 use App\Modulos\Pedidos\StatusDoPedido;
 use App\Modulos\Precificacao\Juros;
@@ -192,10 +193,46 @@ class Pagamentos
         });
     }
 
-    /** O dinheiro voltou ao cliente. Se outro pagamento da mesma cobrança continua valendo, era duplicidade. */
+    /**
+     * O provedor confirmou um estorno pedido pela DuckStore (M12b): mesmo efeito do aviso do webhook.
+     * Idempotente: se o webhook chegou antes, não faz nada.
+     */
+    public function marcarEstornado(Pagamento $pagamento, string $motivo): void
+    {
+        DB::transaction(function () use ($pagamento, $motivo) {
+            $pagamento = Pagamento::query()->whereKey($pagamento->id)->lockForUpdate()->firstOrFail();
+            $anterior = $pagamento->status;
+            if ($anterior === 'estornado') {
+                return;
+            }
+
+            $pagamento->forceFill(['status' => 'estornado'])->save();
+            if (in_array($anterior, ['aprovado', 'contestado'], true)) {
+                $this->estornar($pagamento, $motivo);
+            }
+        });
+    }
+
+    /**
+     * O dinheiro voltou ao cliente. Se outro pagamento da mesma cobrança continua valendo, era duplicidade.
+     * Estorno pedido pela DuckStore (reembolso automático): pelo painel, sem alerta aos admins;
+     * por campanha cancelada, os pedidos já estão cancelados e só a cobrança muda.
+     */
     private function estornar(Pagamento $pagamento, string $motivo): void
     {
         $cobranca = Cobranca::query()->whereKey($pagamento->cobranca_id)->lockForUpdate()->firstOrFail();
+
+        $reembolso = Reembolso::query()->where('pagamento_id', $pagamento->id)->where('tipo', 'automatico')
+            ->where('status', '!=', 'falhou')->latest('id')->first();
+        if ($reembolso !== null && $reembolso->status === 'pendente') {
+            $reembolso->forceFill(['status' => 'concluido', 'concluido_em' => now(), 'erro' => null])->save();
+        }
+        if ($reembolso?->contexto === 'campanha_cancelada') {
+            $cobranca->forceFill(['status' => 'estornada'])->save();
+
+            return;
+        }
+        $peloPainel = $reembolso?->contexto === 'estorno';
 
         if ($this->outroPagamentoValendo($pagamento)) {
             $this->anotarPedidos($pagamento, "{$motivo} Era um pagamento em duplicidade: o pedido continua pago.", atencao: false);
@@ -208,7 +245,7 @@ class Pagamentos
         }
 
         foreach ($cobranca->pedidos as $pedido) {
-            $this->status->estornar($pedido, $motivo);
+            $this->status->estornar($pedido, $motivo, atencao: ! $peloPainel);
         }
 
         // RF-NOT-13 ao cliente e RF-NOT-17 aos admins, só se algum pedido virou "Estornado".
@@ -220,6 +257,9 @@ class Pagamentos
         $cobranca->tipo === 'encomenda'
             ? $this->emails->paraCobranca('estorno', $cobranca, $dados)
             : $this->emails->paraPedido('estorno', $estornados->first(), $dados);
+        if ($peloPainel) {
+            return; // o próprio admin estornou: sem alerta
+        }
         $this->emails->alertarAdmins($estornados->first(), $dados + [
             'evento' => 'estorno',
             'feito' => $cobranca->tipo === 'encomenda'

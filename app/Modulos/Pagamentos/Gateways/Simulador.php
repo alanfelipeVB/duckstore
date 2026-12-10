@@ -5,6 +5,7 @@ namespace App\Modulos\Pagamentos\Gateways;
 use App\Models\Cobranca;
 use App\Models\Pagamento;
 use App\Modulos\Pagamentos\DadosCartao;
+use App\Modulos\Pagamentos\FalhaNoGateway;
 use App\Modulos\Pagamentos\GatewayPagamento;
 use App\Modulos\Pagamentos\RespostaGateway;
 use Illuminate\Support\Facades\Cache;
@@ -52,6 +53,17 @@ class Simulador implements GatewayPagamento
     public function consultar(string $id): RespostaGateway
     {
         return new RespostaGateway(id: $id, status: Cache::get(self::CHAVE.$id, 'pendente'));
+    }
+
+    /** Estorno total; "SIM-FALHA" no id simula o provedor recusando (para testes). */
+    public function estornar(string $id, string $idempotencia): RespostaGateway
+    {
+        if (str_contains($id, 'SIM-FALHA')) {
+            throw new FalhaNoGateway('O Mercado Pago não aceitou o estorno (simulação).');
+        }
+        Cache::put(self::CHAVE.$id, 'estornado', now()->addDay());
+
+        return new RespostaGateway(id: 'SIM-REEMBOLSO-'.Str::upper(Str::random(8)), status: 'estornado');
     }
 
     /** Usado pela página de pagamento no modo simulador. */

@@ -92,6 +92,19 @@ class MercadoPago implements GatewayPagamento
         return $this->traduzir($this->enviar(fn () => $this->http()->get('/v1/payments/'.rawurlencode($id))));
     }
 
+    /** POST /v1/payments/{id}/refunds sem valor = estorno total. */
+    public function estornar(string $id, string $idempotencia): RespostaGateway
+    {
+        $dados = $this->enviar(fn () => $this->http()->withHeaders(['X-Idempotency-Key' => $idempotencia])
+            ->post('/v1/payments/'.rawurlencode($id).'/refunds', (object) []));
+
+        return new RespostaGateway(
+            id: isset($dados['id']) ? (string) $dados['id'] : null,
+            status: ($dados['status'] ?? '') === 'approved' ? 'estornado' : 'pendente',
+            bruto: $dados,
+        );
+    }
+
     private function comum(Pagamento $pagamento, Cobranca $cobranca): array
     {
         $cobranca->loadMissing(['cliente', 'pedidos']);

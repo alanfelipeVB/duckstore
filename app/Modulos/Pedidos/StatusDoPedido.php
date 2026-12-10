@@ -118,7 +118,7 @@ class StatusDoPedido
 
             $nome = filled($retiradoPorNome) ? trim($retiradoPorNome) : null;
             $pedido->forceFill(['retirado_em' => now(), 'retirado_por' => auth()->id(), 'retirado_por_nome' => $nome]);
-            $this->mudar($pedido, 'retirado', $nome ? "Retirado por {$nome}." : null, auth()->id());
+            $this->mudar($pedido, 'retirado', $nome ? 'Retirado por outra pessoa (nome no pedido).' : null, auth()->id());
         });
     }
 
@@ -138,12 +138,31 @@ class StatusDoPedido
     }
 
     /**
+     * Campanha cancelada (RN-36): reservas e encomendas pagas viram "Cancelado". O dinheiro volta por
+     * reembolso (automático ou manual), registrado à parte.
+     */
+    public function cancelarPorCampanha(Pedido $pedido, string $motivo): bool
+    {
+        return DB::transaction(function () use ($pedido, $motivo) {
+            $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($pedido->status, [...Pedido::CANCELAVEIS_ENCOMENDA, 'pago'], true)) {
+                return false;
+            }
+
+            $pedido->forceFill(['cancelado_em' => now(), 'motivo_cancelamento' => mb_substr($motivo, 0, 200)]);
+            $this->mudar($pedido, 'cancelado', $motivo, auth()->id());
+
+            return true;
+        });
+    }
+
+    /**
      * Dinheiro devolvido ao cliente (estorno ou contestação perdida, RN-38): pedido "Estornado" e alerta.
      * Peças ainda não retiradas voltam ao estoque; as retiradas, não.
      */
-    public function estornar(Pedido $pedido, string $motivo): void
+    public function estornar(Pedido $pedido, string $motivo, bool $atencao = true): void
     {
-        DB::transaction(function () use ($pedido, $motivo) {
+        DB::transaction(function () use ($pedido, $motivo, $atencao) {
             $pedido = Pedido::query()->whereKey($pedido->id)->lockForUpdate()->firstOrFail();
 
             if ($pedido->status === 'estornado') {
@@ -151,7 +170,7 @@ class StatusDoPedido
             }
 
             if (! in_array($pedido->status, Pedido::PAGOS, true)) {
-                $this->registrarOcorrencia($pedido, $motivo, true); // nunca chegou a ser pago: só avisa
+                $this->registrarOcorrencia($pedido, $motivo, $atencao); // nunca chegou a ser pago: só avisa
 
                 return;
             }
@@ -162,8 +181,8 @@ class StatusDoPedido
                 $motivo .= ' Peças já retiradas: não voltam ao estoque.';
             }
 
-            $pedido->precisa_atencao = true;
-            $this->mudar($pedido, 'estornado', $motivo);
+            $pedido->precisa_atencao = $pedido->precisa_atencao || $atencao;
+            $this->mudar($pedido, 'estornado', $motivo, $atencao ? null : auth()->id());
         });
     }
 

@@ -22,4 +22,14 @@ interface GatewayPagamento
 
     /** @throws FalhaNoGateway */
     public function consultar(string $id): RespostaGateway;
+
+    /**
+     * Devolve o valor total de um pagamento aprovado (M12b). Devolve o id do reembolso no provedor e o
+     * status "estornado" (aprovado) ou "pendente" (em processamento).
+     *
+     * @param  string  $idempotencia  a mesma chave em novas tentativas não estorna duas vezes
+     *
+     * @throws FalhaNoGateway
+     */
+    public function estornar(string $id, string $idempotencia): RespostaGateway;
 }
