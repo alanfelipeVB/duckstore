@@ -35,6 +35,19 @@ Crie no gerenciador de senhas da atlética um item "DuckStore" com:
 > Na conta em que o site principal usa PHP mais antigo, o PHP do SSH pode não ser o 8.3. Antes dos comandos
 > desta página, rode `alias php=/opt/alt/php83/usr/bin/php` (como no SocorrePay).
 
+### 2.1 Homologação em subdomínio (antes de ter duckstore.com.br)
+
+A homologação acontece em **`duckstore.vibeimports.store`**, subdomínio de um domínio que já é seu:
+
+1. hPanel → Domínios → **Subdomínios** (do site `vibeimports.store`) → crie `duckstore`. Anote a pasta que o
+   hPanel mostrar para o subdomínio: é nela que o Git vai implantar (no lugar de `public_html` nos comandos abaixo).
+2. SSL: instale o certificado gratuito também para o subdomínio.
+3. No `.env`: `APP_URL=https://duckstore.vibeimports.store`.
+4. Turnstile e webhook do Mercado Pago: use `duckstore.vibeimports.store`.
+
+Quando `duckstore.com.br` estiver registrado e apontado: troque `APP_URL` (e `php artisan config:cache`), adicione o
+domínio novo no widget do Turnstile e no Brevo, cadastre o webhook com o domínio novo e redirecione o subdomínio.
+
 ---
 
 ## 3. Enviar o código (Git do hPanel, raiz em `public_html`)
