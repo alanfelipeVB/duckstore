@@ -127,7 +127,7 @@ it('tela de retirada entrega, registra quem levou e finaliza a campanha', functi
     $this->patch(route('admin.pedidos.retirar', $bia), ['retirado_por_nome' => 'Maria Lima'])
         ->assertSessionHas('sucesso', "Pedido {$bia->codigo} entregue a Maria Lima. O comprovante vai por e-mail.");
     expect($bia->fresh())->status->toBe('retirado')->retirado_por->toBe($admin->id)->retirado_por_nome->toBe('Maria Lima')->retirado_em->not->toBeNull()
-        ->and(HistoricoStatus::where('pedido_id', $bia->id)->where('para', 'retirado')->value('observacao'))->toBe('Retirado por Maria Lima.')
+        ->and(HistoricoStatus::where('pedido_id', $bia->id)->where('para', 'retirado')->value('observacao'))->toBe('Retirado por outra pessoa (nome no pedido).')
         ->and($campanha->fresh()->status)->toBe('pronta_retirada');
     $comprovante = Mail::sent(EmailDuckStore::class, fn ($m) => $m->pacote['view'] === 'emails.retirada_registrada')->sole();
     expect($comprovante->hasTo('bia@x.com'))->toBeTrue()->and($comprovante->render())->toContain('por Maria Lima')->toContain('não têm troca');
