@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Backup\DumperMysqlEmPhp;
 use App\Models\Banner;
 use App\Models\Campanha;
 use App\Models\CampoPersonalizacao;
@@ -26,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Spatie\Backup\Tasks\Backup\DbDumperFactory;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,6 +38,10 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Backup do banco gerado em PHP puro (a Hostinger bloqueia proc_open, que o mysqldump exige).
+        DbDumperFactory::extend('mysql', fn () => new DumperMysqlEmPhp('mysql'));
+        DbDumperFactory::extend('mariadb', fn () => new DumperMysqlEmPhp('mysql'));
+
         if ($this->app->environment('production')) {
             URL::forceScheme('https');                    // links e formulários sempre em HTTPS
             Model::preventSilentlyDiscardingAttributes(); // erro em vez de ignorar campo não permitido

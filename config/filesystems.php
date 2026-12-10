@@ -30,6 +30,15 @@ return [
 
     'disks' => [
 
+        // Backups (zip criptografado). Pasta privada, fora de "public".
+        'backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'serve' => false,
+            'throw' => true,
+            'report' => true,
+        ],
+
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),

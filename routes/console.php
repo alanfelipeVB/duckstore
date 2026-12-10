@@ -16,3 +16,9 @@ Schedule::command('emails:lembretes')->everyFiveMinutes()->withoutOverlapping();
 
 // Fila dos e-mails (RNF-16): a hospedagem compartilhada não mantém processo aberto, então o cron a esvazia.
 Schedule::command('queue:work --stop-when-empty --max-time=50')->everyMinute()->withoutOverlapping();
+
+// Backup diário do banco e dos arquivos enviados (RNF-17); a verificação avisa os admins se o último
+// tiver mais de 1 dia ou se o espaço passar do limite.
+Schedule::command('backup:clean')->dailyAt('02:00')->withoutOverlapping();
+Schedule::command('backup:run')->dailyAt('02:30')->withoutOverlapping();
+Schedule::command('backup:monitor')->dailyAt('08:00');

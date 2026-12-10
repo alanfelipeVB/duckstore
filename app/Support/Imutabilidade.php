@@ -50,6 +50,18 @@ class Imutabilidade
         }
     }
 
+    /** Nomes de todos os gatilhos que devem existir (conferidos no teste do backup). */
+    public static function gatilhosEsperados(): array
+    {
+        $nomes = [];
+        foreach (self::TABELAS as $tabela) {
+            $nomes[] = self::nomeGatilho($tabela, 'update');
+            $nomes[] = self::nomeGatilho($tabela, 'delete');
+        }
+
+        return $nomes;
+    }
+
     public static function nomeGatilho(string $tabela, string $operacao): string
     {
         return "{$tabela}_bloqueia_{$operacao}";
