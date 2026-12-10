@@ -48,6 +48,12 @@ class Auditoria extends Model
         'venda_manual' => 'Venda manual',
         'reserva_manual' => 'Reserva manual',
         'pagamento_manual' => 'Pagamento manual',
+        'campanha_cancelada' => 'Campanha cancelada',
+        'pedido_estornado' => 'Estorno pelo painel',
+        'reembolso_concluido' => 'Devolução manual registrada',
+        'reembolso_tentado' => 'Estorno tentado de novo',
+        'troca_registrada' => 'Troca de tamanho',
+        'cliente_anonimizado' => 'Cliente anonimizado (LGPD)',
     ];
 
     /** Nome legível de cada tipo de entidade. */
@@ -69,6 +75,8 @@ class Auditoria extends Model
         'tabela_juros' => 'Juros do parcelamento',
         'pedido' => 'Pedido',
         'campanha' => 'Campanha',
+        'cliente' => 'Cliente',
+        'reembolso' => 'Reembolso',
     ];
 
     protected function casts(): array

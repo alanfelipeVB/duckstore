@@ -6,6 +6,7 @@ use App\Models\Banner;
 use App\Models\Campanha;
 use App\Models\CampoPersonalizacao;
 use App\Models\Categoria;
+use App\Models\Cliente;
 use App\Models\Configuracao;
 use App\Models\Cupom;
 use App\Models\Diretoria;
@@ -15,6 +16,7 @@ use App\Models\ItemKit;
 use App\Models\Pagina;
 use App\Models\Pedido;
 use App\Models\Produto;
+use App\Models\Reembolso;
 use App\Models\TabelaJuros;
 use App\Models\TabelaMedidas;
 use App\Models\Usuario;
@@ -62,6 +64,8 @@ class AppServiceProvider extends ServiceProvider
             'tabela_juros' => TabelaJuros::class,
             'pedido' => Pedido::class,
             'campanha' => Campanha::class,
+            'cliente' => Cliente::class,
+            'reembolso' => Reembolso::class,
         ]);
     }
 }
