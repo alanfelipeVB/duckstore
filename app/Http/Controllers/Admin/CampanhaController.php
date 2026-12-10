@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use App\Models\Campanha;
 use App\Models\Pedido;
+use App\Modulos\Campanhas\CancelamentoDeCampanha;
 use App\Modulos\Pedidos\Reservas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -115,6 +116,25 @@ class CampanhaController extends Controller
 
         return back()->with('sucesso', 'Data Y prorrogada para '.$novaData->format('d/m/Y H:i').'.'
             .($reabertas ? " {$reabertas} reserva(s) não paga(s) voltaram a aceitar pagamento." : ''));
+    }
+
+    /** Cancela a campanha (RF-CMP-08): reservas canceladas, estornos e reembolsos pendentes, e-mail a todos. */
+    public function cancelar(Request $request, Campanha $campanha, CancelamentoDeCampanha $cancelamento): RedirectResponse
+    {
+        $dados = $request->validate(['motivo' => ['required', 'string', 'max:180']], [], ['motivo' => 'motivo']);
+        $antes = $campanha->status;
+
+        try {
+            $resultado = $cancelamento->cancelar($campanha, $dados['motivo']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['cancelar' => $e->getMessage()]);
+        }
+
+        Auditoria::registrar('campanha_cancelada', $campanha, antes: ['status' => $antes],
+            depois: ['status' => 'cancelada', 'motivo' => $dados['motivo'], ...$resultado]);
+
+        return back()->with('sucesso', "Campanha cancelada: {$resultado['pedidos']} pedido(s) cancelado(s), "
+            ."{$resultado['automaticos']} estorno(s) pelo Mercado Pago em andamento e {$resultado['manuais']} reembolso(s) manual(is) pendente(s).");
     }
 
     public function update(Request $request, Campanha $campanha): RedirectResponse

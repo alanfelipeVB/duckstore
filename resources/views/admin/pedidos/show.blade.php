@@ -29,7 +29,9 @@
 
         <section class="cartao space-y-1 p-5 text-sm">
             <h2 class="mb-2 font-semibold">Cliente</h2>
-            <p class="font-medium">{{ $pedido->cliente_nome }}</p>
+            <p class="font-medium">{{ $pedido->cliente_nome }}
+                @if ($pedido->cliente_id) <a href="{{ route('admin.clientes.show', $pedido->cliente_id) }}" class="ml-1 text-xs font-semibold text-vinho-700 hover:underline">ver cliente</a> @endif
+            </p>
             @if ($pedido->cliente_email)
                 <p><a href="mailto:{{ $pedido->cliente_email }}" class="text-vinho-700 hover:underline">{{ $pedido->cliente_email }}</a></p>
             @else
@@ -68,6 +70,26 @@
                 <p class="text-sm text-zinc-600">Nenhuma tentativa de pagamento ainda.</p>
             @endforelse
         </section>
+
+        @if ($reembolsos->isNotEmpty() || $trocas->isNotEmpty())
+            <section class="cartao space-y-2 p-5 text-sm lg:col-span-2">
+                @foreach ($reembolsos as $reembolso)
+                    <p class="flex flex-wrap justify-between gap-2">
+                        <span><strong>{{ \App\Models\Reembolso::TIPOS[$reembolso->tipo] }}</strong> · {{ \App\Models\Reembolso::CONTEXTOS[$reembolso->contexto] }}
+                            <span class="block text-xs text-zinc-500">{{ $reembolso->motivo }}</span>
+                            @if ($reembolso->erro) <span class="block text-xs text-red-700">{{ $reembolso->erro }}</span> @endif
+                        </span>
+                        <span class="text-right">{{ Dinheiro::formatar($reembolso->valor_centavos) }}
+                            <a href="{{ route('admin.reembolsos.index', ['status' => $reembolso->status]) }}" class="block text-xs font-semibold text-vinho-700 hover:underline">{{ $reembolso->rotuloStatus() }}</a>
+                        </span>
+                    </p>
+                @endforeach
+                @foreach ($trocas as $troca)
+                    <p>Troca: {{ $troca->quantidade }}× {{ $troca->origem->descricao() }} → <strong>{{ $troca->destino->descricao() }}</strong>
+                        <span class="text-xs text-zinc-500">· {{ $troca->created_at->format('d/m/Y H:i') }} · {{ $troca->usuario->nome }}{{ $troca->excecao_prazo ? ' · fora do prazo: '.$troca->observacao : '' }}</span></p>
+                @endforeach
+            </section>
+        @endif
 
         <section class="cartao p-5 lg:col-span-2">
             <h2 class="mb-3 font-semibold">E-mails</h2>
@@ -167,6 +189,68 @@
             <h2 class="font-semibold">Cancelar pedido não pago</h2>
             <x-campo nome="motivo" rotulo="Motivo" maxlength="200" required />
             <button type="submit" class="btn btn-perigo">Cancelar pedido</button>
+        </form>
+    @endif
+
+    @if ($opcoesTroca->isNotEmpty())
+        @php $opcoesJs = $opcoesTroca->map(fn ($o) => ['id' => $o['item']->id, 'nome' => $o['item']->nome_produto.' ('.($o['item']->descricao_variacao ?? 'Único').')', 'quantidade' => $o['item']->quantidade, 'destinos' => $o['destinos']->values()])->values(); @endphp
+        <form method="POST" action="{{ route('admin.pedidos.trocas.store', $pedido) }}" class="cartao mt-4 max-w-xl space-y-3 p-5"
+              x-data="{ opcoes: @js($opcoesJs), item: @js((int) old('item_id', $opcoesJs->first()['id'])), excecao: @js((bool) old('excecao')),
+                        get atual() { return this.opcoes.find(o => o.id == this.item) } }"
+              onsubmit="return confirm('Registrar a troca? O estoque é ajustado e o cliente recebe o comprovante.')">
+            @csrf
+            <h2 class="font-semibold">Registrar troca de tamanho</h2>
+            <p class="text-sm {{ $dentroDoPrazoTroca ? 'text-zinc-600' : 'text-amber-800' }}">
+                Prazo de troca: até {{ $prazoTroca?->format('d/m/Y') }}{{ $dentroDoPrazoTroca ? '.' : ' (encerrado).' }}
+                Só o tamanho, peça sem uso, com o tamanho novo em estoque.
+            </p>
+            @error('troca') <p class="text-sm text-red-700" role="alert">{{ $message }}</p> @enderror
+            <div>
+                <label for="troca-item" class="rotulo">Peça devolvida</label>
+                <select id="troca-item" name="item_id" x-model.number="item" class="campo">
+                    <template x-for="o in opcoes" :key="o.id"><option :value="o.id" x-text="o.quantidade + '× ' + o.nome"></option></template>
+                </select>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-3">
+                <div class="sm:col-span-2">
+                    <label for="troca-destino" class="rotulo">Tamanho novo</label>
+                    <select id="troca-destino" name="variacao_id" class="campo" required>
+                        <option value="">Escolha…</option>
+                        <template x-for="d in (atual ? atual.destinos : [])" :key="d.id">
+                            <option :value="d.id" x-text="d.descricao + ' (' + d.disponivel + ' em estoque)'" :disabled="d.disponivel < 1"></option>
+                        </template>
+                    </select>
+                    <p class="mt-1 text-xs text-zinc-500" x-show="atual && atual.destinos.length === 0">Não há outro tamanho desta peça que custe o mesmo ou menos.</p>
+                </div>
+                <div>
+                    <label for="troca-qtd" class="rotulo">Quantidade</label>
+                    <input id="troca-qtd" name="quantidade" type="number" min="1" :max="atual ? atual.quantidade : 1" value="{{ old('quantidade', 1) }}" class="campo">
+                </div>
+            </div>
+            <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="sem_uso" value="1" class="accent-vinho-700" required> A peça devolvida está sem uso</label>
+            @error('sem_uso') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
+            @unless ($dentroDoPrazoTroca)
+                <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="excecao" value="1" x-model="excecao" class="accent-vinho-700"> Exceção: trocar fora do prazo</label>
+                <div x-show="excecao" x-cloak>
+                    <x-campo nome="motivo_excecao" rotulo="Motivo da exceção" maxlength="180" />
+                </div>
+            @endunless
+            <button type="submit" class="btn btn-primario">Registrar troca</button>
+        </form>
+    @endif
+
+    @if ($estornavel)
+        <form method="POST" action="{{ route('admin.pedidos.estornar', $pedido) }}" class="cartao mt-4 max-w-xl space-y-3 p-5"
+              onsubmit="return confirm('Estornar {{ Dinheiro::formatar($estornavel->valor_bruto_centavos) }} pelo Mercado Pago? Não dá para desfazer.')">
+            @csrf
+            <h2 class="font-semibold text-red-800">Estornar pagamento</h2>
+            <p class="text-sm text-zinc-600">Devolve o valor total ({{ Dinheiro::formatar($estornavel->valor_bruto_centavos) }}) pelo Mercado Pago.
+                @php $juntos = $pedido->cobranca->pedidos()->whereKeyNot($pedido->id)->whereIn('status', Pedido::PAGOS)->pluck('codigo'); @endphp
+                @if ($juntos->isNotEmpty()) O pagamento inclui também {{ $juntos->implode(', ') }}: todos serão estornados. @endif
+                Peças não retiradas voltam ao estoque. O cliente recebe e-mail.</p>
+            @error('estorno') <p class="text-sm text-red-700" role="alert">{{ $message }}</p> @enderror
+            <x-campo nome="motivo" rotulo="Motivo do estorno" maxlength="180" required />
+            <button type="submit" class="btn btn-perigo">Estornar pelo Mercado Pago</button>
         </form>
     @endif
 

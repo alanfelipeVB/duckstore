@@ -10,6 +10,7 @@
         ['rota' => 'admin.pedidos.index', 'ativo' => 'admin.pedidos.*', 'rotulo' => 'Pedidos', 'grupo' => 'Vendas', 'contador' => App\Models\Pedido::query()->where('precisa_atencao', true)->count(), 'contador_rotulo' => 'pedido(s) precisando de atenção'],
         ['rota' => 'admin.retirada.index', 'ativo' => 'admin.retirada.*', 'rotulo' => 'Retirada'],
         ['rota' => 'admin.vendas.create', 'ativo' => 'admin.vendas.*', 'rotulo' => 'Venda manual'],
+        ['rota' => 'admin.reembolsos.index', 'ativo' => 'admin.reembolsos.*', 'rotulo' => 'Reembolsos', 'contador' => App\Models\Reembolso::query()->emAberto()->count(), 'contador_rotulo' => 'reembolso(s) pendente(s) ou com falha'],
         ['rota' => 'admin.campanhas.index', 'ativo' => 'admin.campanhas.*', 'rotulo' => 'Campanhas'],
         ['rota' => 'admin.cupons.index', 'ativo' => 'admin.cupons.*', 'rotulo' => 'Cupons'],
         ['rota' => 'admin.parcelamento.edit', 'ativo' => 'admin.parcelamento.*', 'rotulo' => 'Parcelamento'],
@@ -106,6 +107,11 @@
                 @if (session('sucesso'))
                     <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900" role="status">
                         {{ session('sucesso') }}
+                    </div>
+                @endif
+                @if (session('erro'))
+                    <div class="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900" role="alert">
+                        {{ session('erro') }}
                     </div>
                 @endif
 

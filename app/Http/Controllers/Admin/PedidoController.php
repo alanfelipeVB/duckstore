@@ -7,12 +7,17 @@ use App\Models\Auditoria;
 use App\Models\Email;
 use App\Models\Pagamento;
 use App\Models\Pedido;
+use App\Models\Reembolso;
+use App\Models\Troca;
+use App\Modulos\Estoque\Estoque;
 use App\Modulos\Pagamentos\ConfiguracaoPagamento;
+use App\Modulos\Pagamentos\Estornos;
 use App\Modulos\Pagamentos\Gateways\Simulador;
 use App\Modulos\Pagamentos\Pagamentos;
 use App\Modulos\Pedidos\Entregas;
 use App\Modulos\Pedidos\Reservas;
 use App\Modulos\Pedidos\StatusDoPedido;
+use App\Modulos\Pedidos\Trocas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -48,7 +53,28 @@ class PedidoController extends Controller
         return view('admin.pedidos.index', ['pedidos' => $pedidos, 'filtros' => $filtros]);
     }
 
-    public function show(Pedido $pedido, ConfiguracaoPagamento $configuracao): View
+    /** Estorno total pelo Mercado Pago (M12b), com motivo. */
+    public function estornar(Request $request, Pedido $pedido, Estornos $estornos): RedirectResponse
+    {
+        $dados = $request->validate(['motivo' => ['required', 'string', 'max:180']], [], ['motivo' => 'motivo do estorno']);
+
+        try {
+            $reembolso = $estornos->estornarPedido($pedido, 'Estorno pelo painel: '.$dados['motivo']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['estorno' => $e->getMessage()]);
+        }
+
+        Auditoria::registrar('pedido_estornado', $pedido, antes: ['status' => $pedido->status],
+            depois: ['reembolso' => $reembolso->id, 'situacao' => $reembolso->status, 'valor' => $reembolso->valor_centavos, 'motivo' => $dados['motivo']]);
+
+        return back()->with($reembolso->status === 'falhou' ? 'erro' : 'sucesso', match ($reembolso->status) {
+            'concluido' => 'Estorno feito pelo Mercado Pago: o pedido está Estornado.',
+            'pendente' => 'Estorno enviado: o Mercado Pago está processando e o pedido muda quando ele confirmar.',
+            default => 'O Mercado Pago não fez o estorno: '.$reembolso->erro.' Tente de novo em Reembolsos.',
+        });
+    }
+
+    public function show(Pedido $pedido, ConfiguracaoPagamento $configuracao, Estornos $estornos, Trocas $trocas, Estoque $estoque): View
     {
         $pedido->load(['itensPrincipais.pecas', 'cupom', 'historico.usuario', 'entreguePor', 'criadoPor', 'cobranca.campanha',
             'cobranca.pagamentos' => fn ($q) => $q->with('registradoPor')->latest('id')]);
@@ -61,6 +87,18 @@ class PedidoController extends Controller
                 ->when($pedido->cobranca_id, fn ($q, $id) => $q->orWhere(fn ($q) => $q->where('cobranca_id', $id)->whereNull('pedido_id')))
                 ->latest('id')->get(),
             'simulavel' => $configuracao->simuladorPermitido() ? $this->pagamentoSimulavel($pedido) : null,
+            'estornavel' => $estornos->pagamentoEstornavel($pedido),
+            'reembolsos' => $pedido->cobranca_id ? Reembolso::query()->where('cobranca_id', $pedido->cobranca_id)->latest('id')->get() : collect(),
+            'trocas' => Troca::query()->where('pedido_id', $pedido->id)->with(['origem', 'destino', 'usuario'])->latest('id')->get(),
+            // Troca (RF-PED-04): peças e tamanhos possíveis, com o disponível de cada tamanho.
+            'opcoesTroca' => $trocas->permitida($pedido)
+                ? $trocas->opcoes($pedido)->map(fn ($o) => [
+                    'item' => $o['item'],
+                    'destinos' => $o['destinos']->map(fn ($v) => ['id' => $v->id, 'descricao' => $v->descricao(), 'disponivel' => $estoque->disponivel($v)]),
+                ])
+                : collect(),
+            'prazoTroca' => $trocas->prazo($pedido),
+            'dentroDoPrazoTroca' => $trocas->dentroDoPrazo($pedido),
         ]);
     }
 

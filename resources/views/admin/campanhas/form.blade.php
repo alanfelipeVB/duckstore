@@ -118,6 +118,21 @@
                             <button class="btn btn-secundario w-full">Prorrogar Data Y</button>
                         </form>
                     @endif
+
+                    @if ($campanha->status === 'cancelada')
+                        <p class="border-t border-zinc-100 pt-3 text-red-800">Cancelada em {{ $campanha->cancelada_em?->format('d/m/Y H:i') }}. Motivo: {{ $campanha->motivo_cancelamento }}.
+                            <a href="{{ route('admin.reembolsos.index') }}" class="font-semibold text-vinho-700 hover:underline">Ver reembolsos</a></p>
+                    @elseif (in_array($campanha->status, \App\Modulos\Campanhas\CancelamentoDeCampanha::CANCELAVEIS, true))
+                        <form method="POST" action="{{ route('admin.campanhas.cancelar', $campanha) }}" class="space-y-2 border-t border-zinc-100 pt-3"
+                              onsubmit="return confirm('Cancelar a campanha {{ $campanha->nome }}? Todas as reservas são canceladas, os pagamentos pelo Mercado Pago são estornados e todos os clientes recebem e-mail. Não dá para desfazer.')">
+                            @csrf @method('PATCH')
+                            <h3 class="font-semibold text-red-800">Cancelar campanha</h3>
+                            <p class="text-zinc-600">Cancela todas as reservas. Pagamentos pelo Mercado Pago são estornados automaticamente; pagamentos feitos à atlética viram “Reembolso pendente”. Só até antes da produção.</p>
+                            @error('cancelar') <p class="text-red-700" role="alert">{{ $message }}</p> @enderror
+                            <x-campo nome="motivo" rotulo="Motivo (vai no e-mail aos clientes)" maxlength="180" required />
+                            <button class="btn btn-perigo w-full">Cancelar campanha</button>
+                        </form>
+                    @endif
                 </section>
 
                 <section class="cartao p-5 text-sm">
