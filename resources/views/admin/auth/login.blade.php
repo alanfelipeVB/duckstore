@@ -9,6 +9,7 @@
             Manter conectado neste aparelho
         </label>
 
+        <x-turnstile />
         <button type="submit" class="btn btn-primario w-full">Entrar</button>
     </form>
 

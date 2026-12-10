@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
+use App\Modulos\Seguranca\Turnstile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -36,6 +37,8 @@ class AutenticacaoController extends Controller
                 'email' => 'Muitas tentativas. Tente de novo em '.RateLimiter::availableIn($chave).' segundos.',
             ]);
         }
+
+        app(Turnstile::class)->exigir($request, 'email');
 
         $autenticado = Auth::attempt(
             ['email' => $email, 'password' => $credenciais['password'], 'ativo' => true],

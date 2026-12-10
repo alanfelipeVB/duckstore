@@ -37,10 +37,13 @@ class Configuracoes
         'smtp_host' => 'smtp-relay.brevo.com',
         'smtp_porta' => 587,
         'smtp_usuario' => null,
+        // Segurança e estatísticas (M14): a chave secreta do Turnstile fica em SECRETAS.
+        'turnstile_site_key' => null,
+        'analytics_token' => null,
     ];
 
     /** Configurações guardadas criptografadas (APP_KEY) e ocultas na auditoria. */
-    public const SECRETAS = ['mp_teste_access_token', 'mp_producao_access_token', 'mp_webhook_segredo', 'smtp_chave'];
+    public const SECRETAS = ['mp_teste_access_token', 'mp_producao_access_token', 'mp_webhook_segredo', 'smtp_chave', 'turnstile_secret'];
 
     public function get(string $chave, mixed $padrao = null): mixed
     {

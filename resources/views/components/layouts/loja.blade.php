@@ -8,6 +8,10 @@
     @fonts
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @livewireStyles
+    {{-- Estatísticas de acesso sem cookies (RNF-19), só na loja pública e só com o token cadastrado. --}}
+    @if (filled($tokenAnalytics = app(App\Modulos\Conteudo\Configuracoes::class)->get('analytics_token')))
+        <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='@json(['token' => $tokenAnalytics])'></script>
+    @endif
 </head>
 <body class="min-h-screen bg-white text-zinc-900 antialiased">
     {{ $slot }}

@@ -18,6 +18,19 @@ async function enviarJson(url, corpo, metodo = 'POST') {
     return { ok: r.ok, status: r.status, dados };
 }
 
+/**
+ * Token do anti-robô (Turnstile) da página, se ele estiver ligado. A verificação invisível roda ao abrir
+ * a página; se alguém clicar muito rápido, espera até 8 s pelo token antes de enviar.
+ */
+async function tokenAntiRobo() {
+    const campo = () => document.querySelector('[name="cf-turnstile-response"]');
+    if (!document.querySelector('.cf-turnstile')) return null;
+    for (let i = 0; i < 40 && !campo()?.value; i++) {
+        await new Promise((r) => setTimeout(r, 200));
+    }
+    return campo()?.value || null;
+}
+
 function lerCliente() {
     try {
         return JSON.parse(localStorage.getItem(CHAVE_CLIENTE) ?? 'null');
@@ -81,6 +94,7 @@ export function paginaCheckout(urls) {
             this.enviando = true;
             const { ok, status, dados } = await enviarJson(urls.finalizar, {
                 ...this.dados,
+                'cf-turnstile-response': await tokenAntiRobo(),
                 itens: this.itensDoCarrinho(),
                 cupom: Alpine.store('carrinho').cupom || null,
             }).catch(() => ({ ok: false, status: 0, dados: {} }));
@@ -93,9 +107,10 @@ export function paginaCheckout(urls) {
             }
 
             this.enviando = false;
+            window.turnstile?.reset(); // o token vale uma vez só
             if (status === 422) {
                 this.erros = Object.fromEntries(Object.entries(dados.errors ?? {}).map(([campo, msgs]) => [campo, msgs[0]]));
-                this.mensagem = 'Confira os campos marcados.';
+                this.mensagem = this.erros.turnstile ?? 'Confira os campos marcados.';
             } else if (status === 409) {
                 this.resumo = dados.carrinho ?? this.resumo;
                 this.mensagem = dados.mensagem + ' Volte ao carrinho para ajustar.';

@@ -44,6 +44,10 @@
     @livewireStyles
     {{-- Cores escolhidas no painel (valores validados como #rrggbb) --}}
     <style>{!! app(App\Modulos\Conteudo\Cores::class)->css($config->get('cor_principal'), $config->get('cor_apoio')) !!}</style>
+    {{-- Estatísticas de acesso sem cookies (RNF-19), só na loja pública e só com o token cadastrado. --}}
+    @if (filled($tokenAnalytics = app(App\Modulos\Conteudo\Configuracoes::class)->get('analytics_token')))
+        <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='@json(['token' => $tokenAnalytics])'></script>
+    @endif
 </head>
 <body class="flex min-h-screen flex-col bg-white text-zinc-900 antialiased"
       x-data="{ menuAberto: false }">

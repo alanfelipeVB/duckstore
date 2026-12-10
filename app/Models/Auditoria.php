@@ -54,6 +54,9 @@ class Auditoria extends Model
         'reembolso_tentado' => 'Estorno tentado de novo',
         'troca_registrada' => 'Troca de tamanho',
         'cliente_anonimizado' => 'Cliente anonimizado (LGPD)',
+        'backup_gerado' => 'Backup gerado pelo painel',
+        'backup_baixado' => 'Backup baixado',
+        'seguranca_alterada' => 'Configurações de segurança e estatísticas alteradas',
     ];
 
     /** Nome legível de cada tipo de entidade. */

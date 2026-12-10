@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Auditoria;
 use App\Models\Usuario;
+use App\Modulos\Seguranca\Turnstile;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ class SenhaController extends Controller
     public function enviarLink(Request $request): RedirectResponse
     {
         $dados = $request->validate(['email' => ['required', 'email']]);
+        app(Turnstile::class)->exigir($request, 'email');
 
         // Só administradores ativos recebem o link. A resposta é sempre a mesma,
         // para não revelar quais e-mails estão cadastrados.

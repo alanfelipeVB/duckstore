@@ -8,6 +8,7 @@ use App\Modulos\Pedidos\Carrinho;
 use App\Modulos\Pedidos\CarrinhoMudou;
 use App\Modulos\Pedidos\Checkout;
 use App\Modulos\Pedidos\Reservas;
+use App\Modulos\Seguranca\Turnstile;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,7 +21,7 @@ class CheckoutController extends Controller
         return view('loja.checkout', ['disponivel' => $configuracao->disponivel()]);
     }
 
-    public function finalizar(Request $request, Checkout $checkout, Reservas $reservas, ConfiguracaoPagamento $configuracao): JsonResponse
+    public function finalizar(Request $request, Checkout $checkout, Reservas $reservas, ConfiguracaoPagamento $configuracao, Turnstile $turnstile): JsonResponse
     {
         // O tipo vem do primeiro item; o serviço confere o carrinho inteiro de novo.
         $primeiro = $request->input('itens.0.produto_id');
@@ -47,6 +48,8 @@ class CheckoutController extends Controller
             'whatsapp' => 'WhatsApp',
             'periodo' => 'período',
         ]);
+
+        $turnstile->exigir($request, 'turnstile');
 
         // A reserva não cobra nada agora: não depende do pagamento online estar configurado.
         if (! $encomenda && ! $configuracao->disponivel()) {

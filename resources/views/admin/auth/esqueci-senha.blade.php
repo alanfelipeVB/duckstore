@@ -4,6 +4,7 @@
     <form method="POST" action="{{ route('admin.senha.enviar-link') }}" class="space-y-4">
         @csrf
         <x-campo nome="email" rotulo="E-mail" tipo="email" autocomplete="username" required autofocus />
+        <x-turnstile />
         <button type="submit" class="btn btn-primario w-full">Enviar link</button>
     </form>
 

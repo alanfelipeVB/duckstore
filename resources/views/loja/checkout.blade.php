@@ -92,6 +92,7 @@
                 <p class="text-xs text-zinc-600" x-show="!encomenda">No cartão, os juros do parcelamento aparecem na próxima tela, antes de você confirmar.</p>
                 <p class="text-xs text-zinc-600" x-show="encomenda" x-cloak>Você não paga nada agora. Preço e desconto ficam garantidos; o pagamento abre quando as reservas fecharem.</p>
 
+                <x-turnstile x-ignore />
                 <p class="rounded-lg bg-red-50 p-3 text-sm text-red-900" x-show="mensagem" x-text="mensagem" role="alert"></p>
 
                 <button type="submit" class="btn btn-primario w-full py-3 text-base" :disabled="enviando || (!encomenda && {{ $disponivel ? 'false' : 'true' }})">
